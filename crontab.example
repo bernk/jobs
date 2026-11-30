@@ -1,0 +1,14 @@
+# Union job board monitor — daily schedule (recommended way to run it).
+#
+# Install with:   crontab -e     then paste a line below and adjust the path.
+# View current:   crontab -l
+#
+# This runs the check every day at 7:00 AM in the given timezone and appends
+# output to a log file. Change the time by editing the "0 7 * * *" part:
+#   minute hour day-of-month month day-of-week
+# e.g. "30 6 * * 1-5" = 6:30 AM Monday–Friday only.
+#
+# Point the paths at wherever you cloned this repo and your Python.
+
+CRON_TZ=America/New_York
+0 7 * * *  cd /path/to/jobs && /path/to/jobs/.venv/bin/python run.py >> /path/to/jobs/data/cron.log 2>&1

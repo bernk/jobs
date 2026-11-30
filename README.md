@@ -1,0 +1,159 @@
+# Union Job Board Monitor
+
+Calls your union hall's job board hotline once each morning, records the
+announcement, transcribes it to text, and figures out **whether work is
+available**. If it is, you get a text message.
+
+It's intentionally simple: it only answers *"is there work or not?"* — it does
+**not** try to extract individual job details. Everything is configured in one
+file (`.env`) so it's easy to change later.
+
+## How it works
+
+```
+ ┌─ cron (once a morning) ─┐
+ │                         ▼
+ │   run.py  ──►  1. Call the hotline & record      (Twilio)
+ │                2. Transcribe the recording        (Whisper)
+ │                3. "Is work available?" yes/no      (Claude, or keywords)
+ │                4. Text you if yes                  (Twilio SMS)
+ └─────────────────────────────────────────────────┘
+```
+
+Each step is a small, swappable module in `union_jobs/`.
+
+## Setup
+
+1. **Install** (Python 3.9+):
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+
+2. **Configure**:
+   ```bash
+   cp .env.example .env
+   # then edit .env — see the comments in that file for every setting
+   ```
+   At minimum you need:
+   - A [Twilio](https://www.twilio.com) account + a voice-capable phone number
+     (places the call, records, and sends the SMS).
+   - The union hotline number to call.
+   - Your cell number to be notified at.
+   - A transcription backend: an [OpenAI](https://platform.openai.com) key
+     (default), **or** set `TRANSCRIBER=local` and `pip install faster-whisper`
+     to transcribe on your own machine with no extra key.
+   - *(Optional)* an `ANTHROPIC_API_KEY` so Claude does the "is there work?"
+     decision. Without it, the app automatically uses simple keyword matching.
+
+3. **Check your config**:
+   ```bash
+   python run.py --check
+   ```
+
+## Try it without spending a real phone call
+
+```bash
+# Classify a line of text (uses keyword matching if no Anthropic key):
+python run.py --transcript "Work is available, report to the hall at 6am."
+python run.py --transcript "There is no work today, check back tomorrow."
+
+# Transcribe + classify an existing recording, but don't notify:
+python run.py --audio data/some_recording.mp3 --dry-run
+```
+
+`--dry-run` sends notifications to the console instead of your phone.
+
+## Run it for real, once
+
+```bash
+python run.py
+```
+
+This places the call, records, transcribes, decides, and texts you if there's
+work. Recordings and transcripts are saved under `data/`, and every run is
+logged to `data/runs.jsonl`.
+
+## Schedule it (once each morning)
+
+**Recommended: cron.** See [`crontab.example`](crontab.example). The short
+version — run `crontab -e` and add:
+
+```cron
+CRON_TZ=America/New_York
+0 7 * * *  cd /path/to/jobs && /path/to/jobs/.venv/bin/python run.py >> /path/to/jobs/data/cron.log 2>&1
+```
+
+Change the time by editing `0 7 * * *` (`minute hour * * *`). For example
+`30 6 * * 1-5` is 6:30 AM on weekdays only.
+
+**Alternative: a long-running process.** If you'd rather not use cron:
+```bash
+python scheduler.py   # runs daily at RUN_AT / TIMEZONE from your .env
+```
+
+## Making changes later
+
+Everything you'd want to tweak lives in `.env` — no code changes needed:
+
+| Want to… | Change |
+| --- | --- |
+| Call a different number | `UNION_HOTLINE_NUMBER` |
+| Record longer/shorter | `RECORD_SECONDS` |
+| Press menu keys after connecting | `SEND_DIGITS` (e.g. `1`) |
+| Use a cheaper/faster classifier | `DETECTOR_MODEL=claude-haiku-5-5` |
+| Transcribe without an OpenAI key | `TRANSCRIBER=local` |
+| Not get texted on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |
+| Change the time of day | the cron line, or `RUN_AT`/`TIMEZONE` |
+
+Swapping a whole step (e.g. email instead of SMS, or Deepgram instead of
+Whisper) is a small function plus one branch in the matching module
+(`notifier.py` / `transcriber.py`).
+
+## What it decides
+
+The classifier returns one of three results:
+
+- **available** — the announcement says there's work → you get a text.
+- **none** — the announcement says there's no work → no text.
+- **unclear** — empty/garbled/ambiguous → you get a text *by default*
+  (`NOTIFY_ON_UNCLEAR=true`), because it's safer to check manually than to miss
+  a dispatch. Turn this off in `.env` if you prefer.
+
+To avoid double-texting, it won't send the same result twice in one day (use
+`--force-notify` to override).
+
+## Costs (rough)
+
+- Twilio: a per-minute charge for the outbound call + a few cents per SMS.
+- OpenAI Whisper: a fraction of a cent per short recording (skip entirely with
+  `TRANSCRIBER=local`).
+- Claude: a tiny fraction of a cent per run; `claude-haiku-5-5` is cheapest and
+  plenty for a yes/no check. Skip entirely by leaving `ANTHROPIC_API_KEY` unset
+  (keyword matching is used instead).
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+Covers the keyword-matching detector, which runs with no API keys or network.
+
+## Project layout
+
+```
+run.py            One-shot entrypoint (what cron calls). Has test flags.
+scheduler.py      Optional always-on daily scheduler.
+config.py         All settings, loaded from .env.
+crontab.example   Copy/paste cron schedule.
+union_jobs/
+  caller.py       Place the call + download the recording (Twilio).
+  transcriber.py  Audio → text (OpenAI Whisper, or local).
+  detector.py     Transcript → available / none / unclear (Claude or keywords).
+  notifier.py     Send the alert (Twilio SMS, or console).
+  pipeline.py     Ties the steps together into one run.
+  state.py        Run history + once-a-day de-duplication.
+tests/            Detector tests.
+```

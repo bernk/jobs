@@ -1,0 +1,112 @@
+"""Central configuration for the union job board monitor.
+
+Everything configurable lives here and is read from environment variables
+(loaded from a local `.env` file if present). Change behavior by editing
+`.env` — never by editing code elsewhere.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Load .env from the project root, if it exists.
+PROJECT_ROOT = Path(__file__).resolve().parent
+load_dotenv(PROJECT_ROOT / ".env")
+
+# Where recordings, transcripts and run history are written.
+DATA_DIR = PROJECT_ROOT / "data"
+RECORDINGS_DIR = DATA_DIR / "recordings"
+TRANSCRIPTS_DIR = DATA_DIR / "transcripts"
+
+
+def _get(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
+
+
+def _get_bool(name: str, default: bool = False) -> bool:
+    val = _get(name).lower()
+    if not val:
+        return default
+    return val in ("1", "true", "yes", "y", "on")
+
+
+def _get_int(name: str, default: int) -> int:
+    val = _get(name)
+    try:
+        return int(val) if val else default
+    except ValueError:
+        return default
+
+
+@dataclass
+class Config:
+    # The number to call and how long to listen.
+    hotline_number: str
+    record_seconds: int
+    send_digits: str
+
+    # Twilio.
+    twilio_account_sid: str
+    twilio_auth_token: str
+    twilio_from_number: str
+
+    # Transcription.
+    transcriber: str
+    openai_api_key: str
+    openai_transcribe_model: str
+    local_whisper_model: str
+
+    # Detection.
+    anthropic_api_key: str
+    detector_model: str
+
+    # Notification.
+    notify_to_number: str
+    notifier: str
+    notify_on_unclear: bool
+
+    # Schedule (for scheduler.py).
+    run_at: str
+    timezone: str
+
+    @classmethod
+    def load(cls) -> "Config":
+        return cls(
+            hotline_number=_get("UNION_HOTLINE_NUMBER"),
+            record_seconds=_get_int("RECORD_SECONDS", 90),
+            send_digits=_get("SEND_DIGITS"),
+            twilio_account_sid=_get("TWILIO_ACCOUNT_SID"),
+            twilio_auth_token=_get("TWILIO_AUTH_TOKEN"),
+            twilio_from_number=_get("TWILIO_FROM_NUMBER"),
+            transcriber=_get("TRANSCRIBER", "openai").lower(),
+            openai_api_key=_get("OPENAI_API_KEY"),
+            openai_transcribe_model=_get("OPENAI_TRANSCRIBE_MODEL", "whisper-1"),
+            local_whisper_model=_get("LOCAL_WHISPER_MODEL", "base"),
+            anthropic_api_key=_get("ANTHROPIC_API_KEY"),
+            detector_model=_get("DETECTOR_MODEL", "claude-opus-5-5"),
+            notify_to_number=_get("NOTIFY_TO_NUMBER"),
+            notifier=_get("NOTIFIER", "sms").lower(),
+            notify_on_unclear=_get_bool("NOTIFY_ON_UNCLEAR", True),
+            run_at=_get("RUN_AT", "07:00"),
+            timezone=_get("TIMEZONE", "America/New_York"),
+        )
+
+    def validate_for_call(self) -> list[str]:
+        """Return a list of problems that would stop a real (non-dry-run) call."""
+        problems = []
+        if not self.hotline_number:
+            problems.append("UNION_HOTLINE_NUMBER is not set")
+        if not self.twilio_account_sid:
+            problems.append("TWILIO_ACCOUNT_SID is not set")
+        if not self.twilio_auth_token:
+            problems.append("TWILIO_AUTH_TOKEN is not set")
+        if not self.twilio_from_number:
+            problems.append("TWILIO_FROM_NUMBER is not set")
+        if self.transcriber == "openai" and not self.openai_api_key:
+            problems.append("TRANSCRIBER=openai but OPENAI_API_KEY is not set")
+        if self.notifier == "sms" and not self.notify_to_number:
+            problems.append("NOTIFIER=sms but NOTIFY_TO_NUMBER is not set")
+        return problems

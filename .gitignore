@@ -1,0 +1,15 @@
+# Secrets / local config
+.env
+
+# Runtime data: recordings, transcripts, run history
+data/
+*.mp3
+*.wav
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
