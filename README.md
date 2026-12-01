@@ -96,6 +96,51 @@ Change the time by editing `0 7 * * *` (`minute hour * * *`). For example
 python scheduler.py   # runs daily at RUN_AT / TIMEZONE from your .env
 ```
 
+## Run it for free on GitHub Actions (no computer of your own)
+
+Because the check is a short daily task, it can run on GitHub's servers for
+free — no laptop that has to be awake, no `.env` file. The workflow lives in
+[`.github/workflows/job-board-check.yml`](.github/workflows/job-board-check.yml).
+
+**1. Add your settings as repository secrets.** In the repo on GitHub:
+*Settings → Secrets and variables → Actions → New repository secret.* Add:
+
+| Secret | Value |
+| --- | --- |
+| `UNION_HOTLINE_NUMBER` | the hotline to call (E.164, e.g. `+1555…`) |
+| `TWILIO_ACCOUNT_SID` | from your Twilio console |
+| `TWILIO_AUTH_TOKEN` | from your Twilio console |
+| `TWILIO_FROM_NUMBER` | your Twilio number (E.164) |
+| `OPENAI_API_KEY` | for transcription |
+| `SMTP_HOST` | e.g. `smtp.gmail.com` |
+| `SMTP_USERNAME` | your email login |
+| `SMTP_PASSWORD` | SMTP / app password |
+| `NOTIFY_EMAIL_FROM` | from address |
+| `NOTIFY_EMAIL_TO` | where to send the alert |
+| `ANTHROPIC_API_KEY` | *(optional)* enables Claude detection; omit for keyword matching |
+
+Non-secret settings (record length, models, schedule) are plain values near the
+top of the workflow file — edit them there.
+
+**2. Set the time.** The `cron:` line in the workflow is in **UTC** (GitHub
+doesn't support timezones). The default `31 11 * * *` is about 6:31 AM US
+Eastern in winter / 7:31 AM in summer. To pick your own, convert your local
+morning time to UTC. Scheduled runs are best-effort and may fire a few minutes
+late — fine for "sometime each morning."
+
+**3. Test it without waiting for morning.** On the repo's **Actions** tab,
+choose *Union job board check → Run workflow*. Leave "dry run" checked and type
+a line into "transcript" (e.g. `work is available`) to exercise detection with
+no real call. Uncheck "dry run" and leave transcript blank to do a full live
+run on demand.
+
+**Keep in mind:**
+- GitHub **auto-disables scheduled workflows after 60 days with no repo
+  activity** — push an occasional commit (or re-enable it in the Actions tab) to
+  keep it alive.
+- Each run is isolated: recordings/transcripts don't persist between runs, but
+  they're uploaded as a downloadable **artifact** on each run for debugging.
+
 ## Making changes later
 
 Everything you'd want to tweak lives in `.env` — no code changes needed:

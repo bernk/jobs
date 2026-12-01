@@ -1,0 +1,82 @@
+name: Union job board check
+
+# Runs the daily check on GitHub's servers — no computer of your own needed.
+on:
+  schedule:
+    # Cron is in UTC and GitHub only supports UTC. 11:31 UTC is ~6:31 AM US
+    # Eastern in winter (EST) / 7:31 AM in summer (EDT). Adjust for your zone;
+    # see the README for a conversion note. Timing is best-effort and can run
+    # a few minutes late — that's normal for GitHub Actions.
+    - cron: "31 11 * * *"
+  # Lets you trigger a run by hand from the repo's Actions tab (for testing).
+  workflow_dispatch:
+    inputs:
+      transcript:
+        description: "Test: classify this text instead of calling the hotline"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run? (prints the notification instead of sending it)"
+        type: boolean
+        default: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - run: pip install -r requirements.txt
+
+      - name: Run the check
+        env:
+          # ---- Secrets: add these in Settings → Secrets and variables → Actions ----
+          # Required:
+          UNION_HOTLINE_NUMBER: ${{ secrets.UNION_HOTLINE_NUMBER }}
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          NOTIFY_EMAIL_FROM: ${{ secrets.NOTIFY_EMAIL_FROM }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          # Optional — set this secret to let Claude do the detection; leave it
+          # unset to use the built-in keyword matching instead:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+          # ---- Non-secret settings: edit these values right here ----
+          RECORD_SECONDS: "90"
+          SEND_DIGITS: ""               # digits to dial after connecting, if any
+          TRANSCRIBER: "openai"
+          OPENAI_TRANSCRIBE_MODEL: "whisper-1"
+          DETECTOR_MODEL: "claude-opus-5-5"   # or claude-haiku-5-5 (cheaper)
+          NOTIFIER: "email"
+          NOTIFY_ON_UNCLEAR: "true"
+          SMTP_PORT: "587"
+          SMTP_USE_TLS: "true"
+
+          # Inputs from a manual (workflow_dispatch) run; empty on scheduled runs.
+          INPUT_TRANSCRIPT: ${{ github.event.inputs.transcript }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          args=()
+          [ -n "$INPUT_TRANSCRIPT" ] && args+=(--transcript "$INPUT_TRANSCRIPT")
+          [ "$INPUT_DRY_RUN" = "true" ] && args+=(--dry-run)
+          python run.py "${args[@]}"
+
+      - name: Save recording & transcript (for debugging)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-data
+          path: data/
+          if-no-files-found: ignore
+          retention-days: 7
