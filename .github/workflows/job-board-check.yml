@@ -43,6 +43,9 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          # SMS notification target (used because NOTIFIER=sms below):
+          NOTIFY_TO_NUMBER: ${{ secrets.NOTIFY_TO_NUMBER }}
+          # Email settings — only used if you switch NOTIFIER back to "email":
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
@@ -58,7 +61,7 @@ jobs:
           TRANSCRIBER: "openai"
           OPENAI_TRANSCRIBE_MODEL: "whisper-1"
           DETECTOR_MODEL: "claude-opus-5-5"   # or claude-haiku-5-5 (cheaper)
-          NOTIFIER: "email"
+          NOTIFIER: "sms"
           NOTIFY_ON_UNCLEAR: "true"
           SMTP_PORT: "587"
           SMTP_USE_TLS: "true"

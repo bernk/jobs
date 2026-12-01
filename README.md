@@ -112,12 +112,14 @@ free — no laptop that has to be awake, no `.env` file. The workflow lives in
 | `TWILIO_AUTH_TOKEN` | from your Twilio console |
 | `TWILIO_FROM_NUMBER` | your Twilio number (E.164) |
 | `OPENAI_API_KEY` | for transcription |
-| `SMTP_HOST` | e.g. `smtp.gmail.com` |
-| `SMTP_USERNAME` | your email login |
-| `SMTP_PASSWORD` | SMTP / app password |
-| `NOTIFY_EMAIL_FROM` | from address |
-| `NOTIFY_EMAIL_TO` | where to send the alert |
+| `NOTIFY_TO_NUMBER` | your cell, where the text goes (E.164, e.g. `+1555…`) |
 | `ANTHROPIC_API_KEY` | *(optional)* enables Claude detection; omit for keyword matching |
+
+The workflow is set to `NOTIFIER: "sms"`, so notifications are texts via
+Twilio (reusing the Twilio account that places the call). To switch to email
+instead, set `NOTIFIER: "email"` in the workflow and add the `SMTP_HOST`,
+`SMTP_USERNAME`, `SMTP_PASSWORD`, `NOTIFY_EMAIL_FROM`, and `NOTIFY_EMAIL_TO`
+secrets.
 
 Non-secret settings (record length, models, schedule) are plain values near the
 top of the workflow file — edit them there.
