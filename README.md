@@ -112,14 +112,19 @@ free — no laptop that has to be awake, no `.env` file. The workflow lives in
 | `TWILIO_AUTH_TOKEN` | from your Twilio console |
 | `TWILIO_FROM_NUMBER` | your Twilio number (E.164) |
 | `OPENAI_API_KEY` | for transcription |
-| `NOTIFY_TO_NUMBER` | your cell, where the text goes (E.164, e.g. `+1555…`) |
+| `SMTP_HOST` | e.g. `smtp.gmail.com` |
+| `SMTP_USERNAME` | your email login |
+| `SMTP_PASSWORD` | SMTP / app password |
+| `NOTIFY_EMAIL_FROM` | from address |
+| `NOTIFY_EMAIL_TO` | where to send the alert |
 | `ANTHROPIC_API_KEY` | *(optional)* enables Claude detection; omit for keyword matching |
 
-The workflow is set to `NOTIFIER: "sms"`, so notifications are texts via
-Twilio (reusing the Twilio account that places the call). To switch to email
-instead, set `NOTIFIER: "email"` in the workflow and add the `SMTP_HOST`,
-`SMTP_USERNAME`, `SMTP_PASSWORD`, `NOTIFY_EMAIL_FROM`, and `NOTIFY_EMAIL_TO`
-secrets.
+The workflow is set to `NOTIFIER: "email"`. `TWILIO_FROM_NUMBER` must be a
+number allowed to place the call — either a Twilio number or your own number
+added as a **Verified Caller ID** in the Twilio console (free; no purchase
+needed). (SMS notifications are possible via `NOTIFIER: "sms"` + a
+`NOTIFY_TO_NUMBER` secret, but texting Canadian/US mobiles requires a
+purchased, verified toll-free number — email avoids all of that.)
 
 Non-secret settings (record length, models, schedule) are plain values near the
 top of the workflow file — edit them there.
