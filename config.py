@@ -64,9 +64,18 @@ class Config:
     detector_model: str
 
     # Notification.
-    notify_to_number: str
     notifier: str
     notify_on_unclear: bool
+    # Email (SMTP) backend.
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    smtp_password: str
+    smtp_use_tls: bool
+    notify_email_from: str
+    notify_email_to: str
+    # SMS (Twilio) backend.
+    notify_to_number: str
 
     # Schedule (for scheduler.py).
     run_at: str
@@ -87,9 +96,16 @@ class Config:
             local_whisper_model=_get("LOCAL_WHISPER_MODEL", "base"),
             anthropic_api_key=_get("ANTHROPIC_API_KEY"),
             detector_model=_get("DETECTOR_MODEL", "claude-opus-5-5"),
-            notify_to_number=_get("NOTIFY_TO_NUMBER"),
-            notifier=_get("NOTIFIER", "sms").lower(),
+            notifier=_get("NOTIFIER", "email").lower(),
             notify_on_unclear=_get_bool("NOTIFY_ON_UNCLEAR", True),
+            smtp_host=_get("SMTP_HOST"),
+            smtp_port=_get_int("SMTP_PORT", 587),
+            smtp_username=_get("SMTP_USERNAME"),
+            smtp_password=_get("SMTP_PASSWORD"),
+            smtp_use_tls=_get_bool("SMTP_USE_TLS", True),
+            notify_email_from=_get("NOTIFY_EMAIL_FROM"),
+            notify_email_to=_get("NOTIFY_EMAIL_TO"),
+            notify_to_number=_get("NOTIFY_TO_NUMBER"),
             run_at=_get("RUN_AT", "07:00"),
             timezone=_get("TIMEZONE", "America/New_York"),
         )
@@ -107,6 +123,13 @@ class Config:
             problems.append("TWILIO_FROM_NUMBER is not set")
         if self.transcriber == "openai" and not self.openai_api_key:
             problems.append("TRANSCRIBER=openai but OPENAI_API_KEY is not set")
+        if self.notifier == "email":
+            if not self.smtp_host:
+                problems.append("NOTIFIER=email but SMTP_HOST is not set")
+            if not self.notify_email_from:
+                problems.append("NOTIFIER=email but NOTIFY_EMAIL_FROM is not set")
+            if not self.notify_email_to:
+                problems.append("NOTIFIER=email but NOTIFY_EMAIL_TO is not set")
         if self.notifier == "sms" and not self.notify_to_number:
             problems.append("NOTIFIER=sms but NOTIFY_TO_NUMBER is not set")
         return problems

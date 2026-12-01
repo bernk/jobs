@@ -2,7 +2,7 @@
 
 Calls your union hall's job board hotline once each morning, records the
 announcement, transcribes it to text, and figures out **whether work is
-available**. If it is, you get a text message.
+available**. If it is, you get an email.
 
 It's intentionally simple: it only answers *"is there work or not?"* — it does
 **not** try to extract individual job details. Everything is configured in one
@@ -16,7 +16,7 @@ file (`.env`) so it's easy to change later.
  │   run.py  ──►  1. Call the hotline & record      (Twilio)
  │                2. Transcribe the recording        (Whisper)
  │                3. "Is work available?" yes/no      (Claude, or keywords)
- │                4. Text you if yes                  (Twilio SMS)
+ │                4. Email you if yes                 (SMTP)
  └─────────────────────────────────────────────────┘
 ```
 
@@ -38,9 +38,12 @@ Each step is a small, swappable module in `union_jobs/`.
    ```
    At minimum you need:
    - A [Twilio](https://www.twilio.com) account + a voice-capable phone number
-     (places the call, records, and sends the SMS).
+     (places the call and records the announcement).
    - The union hotline number to call.
-   - Your cell number to be notified at.
+   - Email (SMTP) settings to be notified at — your mail provider's SMTP host,
+     a username/password (for Gmail, an [App Password](https://support.google.com/accounts/answer/185833)),
+     and the From/To addresses. *(Prefer a text instead? Set `NOTIFIER=sms` and
+     `NOTIFY_TO_NUMBER`.)*
    - A transcription backend: an [OpenAI](https://platform.openai.com) key
      (default), **or** set `TRANSCRIBER=local` and `pip install faster-whisper`
      to transcribe on your own machine with no extra key.
@@ -71,7 +74,7 @@ python run.py --audio data/some_recording.mp3 --dry-run
 python run.py
 ```
 
-This places the call, records, transcribes, decides, and texts you if there's
+This places the call, records, transcribes, decides, and emails you if there's
 work. Recordings and transcripts are saved under `data/`, and every run is
 logged to `data/runs.jsonl`.
 
@@ -104,10 +107,11 @@ Everything you'd want to tweak lives in `.env` — no code changes needed:
 | Press menu keys after connecting | `SEND_DIGITS` (e.g. `1`) |
 | Use a cheaper/faster classifier | `DETECTOR_MODEL=claude-haiku-5-5` |
 | Transcribe without an OpenAI key | `TRANSCRIBER=local` |
-| Not get texted on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |
+| Not be notified on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |
+| Get a text instead of email | `NOTIFIER=sms` + `NOTIFY_TO_NUMBER` |
 | Change the time of day | the cron line, or `RUN_AT`/`TIMEZONE` |
 
-Swapping a whole step (e.g. email instead of SMS, or Deepgram instead of
+Swapping a whole step (e.g. push/Slack instead of email, or Deepgram instead of
 Whisper) is a small function plus one branch in the matching module
 (`notifier.py` / `transcriber.py`).
 
@@ -115,18 +119,19 @@ Whisper) is a small function plus one branch in the matching module
 
 The classifier returns one of three results:
 
-- **available** — the announcement says there's work → you get a text.
-- **none** — the announcement says there's no work → no text.
-- **unclear** — empty/garbled/ambiguous → you get a text *by default*
+- **available** — the announcement says there's work → you get notified.
+- **none** — the announcement says there's no work → no notification.
+- **unclear** — empty/garbled/ambiguous → you get notified *by default*
   (`NOTIFY_ON_UNCLEAR=true`), because it's safer to check manually than to miss
   a dispatch. Turn this off in `.env` if you prefer.
 
-To avoid double-texting, it won't send the same result twice in one day (use
+To avoid double-notifying, it won't send the same result twice in one day (use
 `--force-notify` to override).
 
 ## Costs (rough)
 
-- Twilio: a per-minute charge for the outbound call + a few cents per SMS.
+- Twilio: a per-minute charge for the outbound call (email notifications are
+  free; only `NOTIFIER=sms` adds a few cents per text).
 - OpenAI Whisper: a fraction of a cent per short recording (skip entirely with
   `TRANSCRIBER=local`).
 - Claude: a tiny fraction of a cent per run; `claude-haiku-5-5` is cheapest and
@@ -152,7 +157,7 @@ union_jobs/
   caller.py       Place the call + download the recording (Twilio).
   transcriber.py  Audio → text (OpenAI Whisper, or local).
   detector.py     Transcript → available / none / unclear (Claude or keywords).
-  notifier.py     Send the alert (Twilio SMS, or console).
+  notifier.py     Send the alert (email/SMTP, Twilio SMS, or console).
   pipeline.py     Ties the steps together into one run.
   state.py        Run history + once-a-day de-duplication.
 tests/            Detector tests.

@@ -118,12 +118,13 @@ def _maybe_notify(cfg: Config, det: detector.Detection, data_dir: Path, force: b
         return False
 
     if det.status == "available":
-        message = "Union job board: WORK IS AVAILABLE. " + det.reason
+        subject = "Union job board: WORK IS AVAILABLE"
     else:
-        message = "Union job board: result UNCLEAR — check manually. " + det.reason
+        subject = "Union job board: result UNCLEAR — check manually"
+    body = det.reason
 
-    _log(f"Sending notification via '{cfg.notifier}': {message}")
-    notifier.notify(cfg, message)
+    _log(f"Sending notification via '{cfg.notifier}': {subject} — {body}")
+    notifier.notify(cfg, body, subject=subject)
     state.mark_notified(data_dir, det.status)
     return True
 
