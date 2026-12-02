@@ -129,11 +129,12 @@ purchased, verified toll-free number — email avoids all of that.)
 Non-secret settings (record length, models, schedule) are plain values near the
 top of the workflow file — edit them there.
 
-**2. Set the time.** The `cron:` line in the workflow is in **UTC** (GitHub
-doesn't support timezones). The default `31 11 * * *` is about 6:31 AM US
-Eastern in winter / 7:31 AM in summer. To pick your own, convert your local
-morning time to UTC. Scheduled runs are best-effort and may fire a few minutes
-late — fine for "sometime each morning."
+**2. Set the time.** The `cron:` lines in the workflow are in **UTC** (GitHub
+doesn't support timezones). It's set to run **twice daily, at 08:00 and 14:00
+Pacific** (`0 15` and `0 21` UTC). Vancouver is permanently on PDT (UTC−7), so
+**Pacific + 7 = UTC** with no seasonal drift — to change a time, convert your
+Pacific time to UTC and edit the matching line. Scheduled runs are best-effort
+and may fire a few minutes late.
 
 **3. Test it without waiting for morning.** On the repo's **Actions** tab,
 choose *Union job board check → Run workflow*. Leave "dry run" checked and type
@@ -163,9 +164,16 @@ non-dry) run will publish to `https://<your-username>.github.io/jobs/`.
 point this at a line whose content must stay private. (Truly private Pages
 requires a GitHub Enterprise plan.)
 
+The page shows the **latest** result (status + transcript) and a **"Recent
+checks" list** — date, time (Pacific), and status for past runs. That history
+is stored in `history.csv` at the repo root and committed back by the workflow
+after each real run, so it survives between runs. (Those small
+`github-actions[bot]` commits also keep the repo active, avoiding the 60-day
+auto-disable.)
+
 Notes:
-- Dry-run test runs build the page but **don't** publish it, so testing never
-  overwrites the live page.
+- Dry-run test runs build the page but **don't** publish it or record history,
+  so testing never overwrites the live page or pollutes the log.
 - If a morning's call or transcription fails, the page still updates and shows
   the error status rather than going stale silently.
 

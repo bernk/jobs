@@ -3,11 +3,11 @@ name: Union job board check
 # Runs the daily check on GitHub's servers — no computer of your own needed.
 on:
   schedule:
-    # Cron is in UTC and GitHub only supports UTC. 11:31 UTC is ~6:31 AM US
-    # Eastern in winter (EST) / 7:31 AM in summer (EDT). Adjust for your zone;
-    # see the README for a conversion note. Timing is best-effort and can run
-    # a few minutes late — that's normal for GitHub Actions.
-    - cron: "31 11 * * *"
+    # Cron is UTC only. Vancouver is permanently on PDT (UTC-7), so Pacific + 7
+    # = UTC with no seasonal drift. Timing is best-effort and can run a few
+    # minutes late — that's normal for GitHub Actions.
+    - cron: "0 15 * * *"   # 08:00 Pacific
+    - cron: "0 21 * * *"   # 14:00 Pacific
   # Lets you trigger a run by hand from the repo's Actions tab (for testing).
   workflow_dispatch:
     inputs:
@@ -20,9 +20,9 @@ on:
         type: boolean
         default: true
 
-# Permissions needed to publish the status page to GitHub Pages.
+# Permissions: publish to Pages, and commit the history log back to the repo.
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -90,6 +90,12 @@ jobs:
           [ "$INPUT_DRY_RUN" = "true" ] && args+=(--dry-run)
           python run.py "${args[@]}"
 
+      # Append this run's result to the persistent log. Skipped for dry-run
+      # tests so they don't pollute the record.
+      - name: Record result in history
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: python -m union_jobs.history append data/last_run.json history.csv
+
       - name: Build the status page
         if: always()
         env:
@@ -98,7 +104,24 @@ jobs:
           DISPLAY_TZ_LABEL: "PDT"
         run: |
           mkdir -p site
-          python -m union_jobs.site data/last_run.json site/index.html
+          python -m union_jobs.site data/last_run.json site/index.html history.csv
+
+      # Commit the updated history log back to the repo so it survives the next
+      # run (runners are wiped between runs). Skipped for dry-run tests.
+      - name: Commit history log
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history.csv
+          if git diff --cached --quiet; then
+            echo "No history change to commit."
+          else
+            git commit -m "Record call result ($(date -u +%FT%TZ))"
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME" || true
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
 
       - name: Upload the status page for GitHub Pages
         if: always()

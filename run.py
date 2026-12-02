@@ -98,7 +98,11 @@ def main() -> int:
         import config as config_module
         out = Path(args.site) / "index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(site.render_from_last_run(config_module.DATA_DIR / "last_run.json"))
+        history_path = config_module.PROJECT_ROOT / "history.csv"
+        out.write_text(site.render_from_last_run(
+            config_module.DATA_DIR / "last_run.json",
+            history_path if history_path.exists() else None,
+        ))
         print(f"Wrote status page: {out}")
 
     print(f"\nResult: {result.status.upper()} ({result.method or 'n/a'})")

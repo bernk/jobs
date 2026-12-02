@@ -41,20 +41,52 @@ def _display_tz() -> timezone:
     return timezone(timedelta(hours=hours), name=label)
 
 
+def _to_local(ts: str):
+    dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(_display_tz())
+
+
 def _format_timestamp(ts: str) -> str:
     try:
-        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-        if dt.tzinfo is None:
-            dt = dt.replace(tzinfo=timezone.utc)
-        dt = dt.astimezone(_display_tz())
-        # e.g. "Tuesday, 02 December 2026 at 3:31 AM PST" (no leading zero on hour)
+        dt = _to_local(ts)
+        # e.g. "Tuesday, 02 December 2026 at 3:31 AM PDT" (no leading zero on hour)
         hm = dt.strftime("%I:%M %p").lstrip("0")
         return dt.strftime("%A, %d %B %Y at ") + hm + dt.strftime(" %Z")
     except (ValueError, AttributeError):
         return ts or "unknown"
 
 
-def render(result: dict) -> str:
+def _format_date_time(ts: str) -> tuple[str, str]:
+    """Return (date, time) strings in the display timezone, for the history list."""
+    try:
+        dt = _to_local(ts)
+        return dt.strftime("%Y-%m-%d"), dt.strftime("%I:%M %p").lstrip("0") + dt.strftime(" %Z")
+    except (ValueError, AttributeError):
+        return ts or "unknown", ""
+
+
+def _history_table(rows: list[dict]) -> str:
+    if not rows:
+        return ""
+    body = []
+    for r in rows:
+        status = str(r.get("status", "")).lower()
+        label, color = _STATUS.get(status, ("Unknown", "#6e7781"))
+        date_s, time_s = _format_date_time(r.get("timestamp", ""))
+        body.append(
+            f"<tr><td>{html.escape(date_s)}</td><td>{html.escape(time_s)}</td>"
+            f'<td><span class="dot" style="background:{color}"></span>{html.escape(label)}</td></tr>'
+        )
+    return (
+        "<h2>Recent checks</h2>"
+        '<table class="history"><thead><tr><th>Date</th><th>Time</th><th>Result</th></tr></thead>'
+        "<tbody>" + "".join(body) + "</tbody></table>"
+    )
+
+
+def render(result: dict, history_rows: list[dict] | None = None) -> str:
     status = str(result.get("status", "")).lower()
     label, color = _STATUS.get(status, ("No data yet", "#6e7781"))
     when = _format_timestamp(result.get("timestamp", ""))
@@ -80,6 +112,7 @@ def render(result: dict) -> str:
         body_block = f'<p class="muted">{note}</p>'
 
     method_note = f' · detected via {method_h}' if method_h else ""
+    history_block = _history_table(history_rows or [])
 
     return f"""<!doctype html>
 <html lang="en">
@@ -122,6 +155,12 @@ def render(result: dict) -> str:
     font-size: 0.95rem;
   }}
   .muted {{ color: var(--muted); }}
+  table.history {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
+  table.history th, table.history td {{ text-align: left; padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--border); white-space: nowrap; }}
+  table.history th {{ color: var(--muted); font-weight: 600; }}
+  .dot {{ display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%;
+          margin-right: 0.4rem; vertical-align: middle; }}
   footer {{ margin-top: 2rem; color: var(--muted); font-size: 0.85rem;
             border-top: 1px solid var(--border); padding-top: 1rem; }}
 </style>
@@ -133,28 +172,34 @@ def render(result: dict) -> str:
   <p class="when">{when_h}{method_note}</p>
   <p class="reason">{reason_h}</p>
   {body_block}
-  <footer>Updated automatically after each morning's call.</footer>
+  {history_block}
+  <footer>Updated automatically after each scheduled call.</footer>
 </main>
 </body>
 </html>
 """
 
 
-def render_from_last_run(path: Path) -> str:
+def render_from_last_run(path: Path, history_path: Path | None = None) -> str:
     try:
         data = json.loads(Path(path).read_text())
     except (OSError, json.JSONDecodeError):
         data = {"status": "", "reason": "No check has run yet.", "transcript": ""}
-    return render(data)
+    rows = []
+    if history_path:
+        from . import history
+        rows = history.read(history_path, limit=60)
+    return render(data, rows)
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: python -m union_jobs.site <last_run.json> <out.html>", file=sys.stderr)
+    if len(argv) not in (2, 3):
+        print("usage: python -m union_jobs.site <last_run.json> <out.html> [history.csv]", file=sys.stderr)
         return 1
     src, dest = Path(argv[0]), Path(argv[1])
+    history_path = Path(argv[2]) if len(argv) == 3 else None
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(render_from_last_run(src))
+    dest.write_text(render_from_last_run(src, history_path))
     print(f"Wrote {dest}")
     return 0
 
