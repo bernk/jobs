@@ -38,6 +38,11 @@ def main() -> int:
         help="Report configuration problems and exit without doing anything.",
     )
     parser.add_argument(
+        "--test-notification",
+        action="store_true",
+        help="Send a test notification and exit (no call, transcription, or detection).",
+    )
+    parser.add_argument(
         "--site",
         metavar="DIR",
         help="After the run, write a status page to DIR/index.html.",
@@ -58,6 +63,20 @@ def main() -> int:
 
     if args.dry_run:
         cfg.notifier = "console"
+
+    if args.test_notification:
+        from union_jobs import notifier
+        msg = (
+            "This is a test notification from the union job board monitor. "
+            "If you received this, your notification settings are working."
+        )
+        try:
+            notifier.notify(cfg, msg, subject="Union job board: test notification")
+        except Exception as exc:
+            print(f"Test notification FAILED via '{cfg.notifier}': {exc}")
+            return 1
+        print(f"Test notification sent via '{cfg.notifier}'. Check your inbox.")
+        return 0
 
     # If we're going to place a real call, make sure config is sufficient.
     placing_real_call = args.transcript is None and args.audio is None

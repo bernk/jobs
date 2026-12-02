@@ -142,6 +142,12 @@ a line into "transcript" (e.g. `work is available`) to exercise detection with
 no real call. Uncheck "dry run" and leave transcript blank to do a full live
 run on demand.
 
+To test **email only** (no call, no transcript, no detection), check the
+**"Test email only"** box when running the workflow — it sends a single test
+message to `NOTIFY_EMAIL_TO` and the run goes red if the send fails, so it's a
+clean pass/fail check of your SMTP settings. Locally the equivalent is
+`python run.py --test-notification`.
+
 **Keep in mind:**
 - GitHub **auto-disables scheduled workflows after 60 days with no repo
   activity** — push an occasional commit (or re-enable it in the Actions tab) to
