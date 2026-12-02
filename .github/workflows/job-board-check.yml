@@ -92,6 +92,10 @@ jobs:
 
       - name: Build the status page
         if: always()
+        env:
+          # Vancouver is permanently on PDT (UTC-7) — no seasonal change.
+          DISPLAY_UTC_OFFSET_HOURS: "-7"
+          DISPLAY_TZ_LABEL: "PDT"
         run: |
           mkdir -p site
           python -m union_jobs.site data/last_run.json site/index.html

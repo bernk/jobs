@@ -11,9 +11,17 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# How run times are displayed on the page. British Columbia stayed on
+# permanent Pacific Daylight Time (UTC-7, no seasonal change), so a fixed
+# offset is used rather than a DST-observing zone. Override via env vars
+# DISPLAY_UTC_OFFSET_HOURS (default -7) and DISPLAY_TZ_LABEL (default "PDT").
+_DEFAULT_OFFSET_HOURS = -7.0
+_DEFAULT_LABEL = "PDT"
 
 # status -> (label, CSS accent color)
 _STATUS = {
@@ -24,11 +32,24 @@ _STATUS = {
 }
 
 
+def _display_tz() -> timezone:
+    try:
+        hours = float(os.environ.get("DISPLAY_UTC_OFFSET_HOURS", "").strip() or _DEFAULT_OFFSET_HOURS)
+    except ValueError:
+        hours = _DEFAULT_OFFSET_HOURS
+    label = os.environ.get("DISPLAY_TZ_LABEL", "").strip() or _DEFAULT_LABEL
+    return timezone(timedelta(hours=hours), name=label)
+
+
 def _format_timestamp(ts: str) -> str:
     try:
         dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-        dt = dt.astimezone(timezone.utc)
-        return dt.strftime("%A, %d %B %Y at %H:%M UTC")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.astimezone(_display_tz())
+        # e.g. "Tuesday, 02 December 2026 at 3:31 AM PST" (no leading zero on hour)
+        hm = dt.strftime("%I:%M %p").lstrip("0")
+        return dt.strftime("%A, %d %B %Y at ") + hm + dt.strftime(" %Z")
     except (ValueError, AttributeError):
         return ts or "unknown"
 
@@ -112,7 +133,7 @@ def render(result: dict) -> str:
   <p class="when">{when_h}{method_note}</p>
   <p class="reason">{reason_h}</p>
   {body_block}
-  <footer>Updated automatically after each morning's call. Times shown in UTC.</footer>
+  <footer>Updated automatically after each morning's call.</footer>
 </main>
 </body>
 </html>
