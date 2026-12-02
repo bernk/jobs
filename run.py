@@ -67,6 +67,23 @@ def main() -> int:
             print("Cannot place a call — fix configuration (or use --transcript/--audio):")
             for p in problems:
                 print(f"  - {p}")
+            # Record an error run so the status page shows a meaningful message
+            # instead of a blank "No data yet". Keep the public reason generic;
+            # the specific missing settings are in the log above, not on the page.
+            from union_jobs import state
+            import config as config_module
+            state.record_run(
+                config_module.DATA_DIR,
+                {
+                    "status": "error",
+                    "reason": "Setup isn't complete yet — the check hasn't run.",
+                    "method": "",
+                    "notified": False,
+                    "transcript": "",
+                    "audio_path": None,
+                    "error": "Configuration incomplete.",
+                },
+            )
             return 1
 
     result = pipeline.run_once(
