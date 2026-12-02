@@ -7,8 +7,8 @@ on:
     # = UTC with no seasonal drift. Minutes are deliberately OFF the top of the
     # hour: GitHub frequently delays or drops scheduled runs set to :00 (peak
     # load). Timing is still best-effort and may run a few minutes late.
-    - cron: "9 15 * * *"    # ~08:09 Pacific
-    - cron: "52 18 * * *"   # TEMP test run ~11:52 Pacific — revert to "9 21 * * *" (~14:09 Pacific) after
+    - cron: "9 15 * * *"   # ~08:09 Pacific
+    - cron: "9 21 * * *"   # ~14:09 Pacific
   # Lets you trigger a run by hand from the repo's Actions tab (for testing).
   workflow_dispatch:
     inputs:
