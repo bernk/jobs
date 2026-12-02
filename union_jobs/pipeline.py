@@ -124,7 +124,13 @@ def _maybe_notify(cfg: Config, det: detector.Detection, data_dir: Path, force: b
     body = det.reason
 
     _log(f"Sending notification via '{cfg.notifier}': {subject} — {body}")
-    notifier.notify(cfg, body, subject=subject)
+    try:
+        notifier.notify(cfg, body, subject=subject)
+    except Exception as exc:
+        # A notification failure must not discard the detection result — the
+        # call and transcription succeeded; only the alert didn't go out.
+        _log(f"WARNING: notification failed ({exc}). Detection result is kept.")
+        return False
     state.mark_notified(data_dir, det.status)
     return True
 
