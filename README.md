@@ -153,11 +153,13 @@ Non-secret settings (record length, models, schedule) are plain values near the
 top of the workflow file — edit them there.
 
 **2. Set the time.** The `cron:` lines in the workflow are in **UTC** (GitHub
-doesn't support timezones). It's set to run **twice daily, at 08:00 and 14:00
-Pacific** (`0 15` and `0 21` UTC). Vancouver is permanently on PDT (UTC−7), so
-**Pacific + 7 = UTC** with no seasonal drift — to change a time, convert your
-Pacific time to UTC and edit the matching line. Scheduled runs are best-effort
-and may fire a few minutes late.
+doesn't support timezones). It's set to run **twice daily, around 08:00 and
+14:00 Pacific** (`9 15` and `9 21` UTC). Vancouver is permanently on PDT
+(UTC−7), so **Pacific + 7 = UTC** with no seasonal drift — to change a time,
+convert your Pacific time to UTC and edit the matching line. **Keep the minute
+off `:00`** — GitHub delays or drops scheduled runs set to the top of the hour
+(peak load), which is why these use `:09`. Scheduled runs are best-effort and
+may still fire a few minutes late.
 
 **3. Test it without waiting for morning.** On the repo's **Actions** tab,
 choose *Union job board check → Run workflow*. Leave "dry run" checked and type
