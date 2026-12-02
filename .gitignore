@@ -9,6 +9,9 @@ data/
 # Generated status page (published to GitHub Pages from the workflow)
 site/
 
+# Local preview server scratch (sample data + rendered output)
+dev/
+
 # Python
 __pycache__/
 *.py[cod]

@@ -213,11 +213,21 @@ Notes:
 - If a call or transcription fails, the page still updates and shows the error
   status rather than going stale silently.
 
-Preview locally without deploying:
+**Preview/develop the page locally.** Run the preview server — it writes sample
+data, renders the page, serves it, and **auto-re-renders when you edit
+`union_jobs/site.py` or the sample data** (just refresh the browser):
+
 ```bash
-python run.py --transcript "work is available" --dry-run --site site
-open site/index.html
+python preview.py                 # http://localhost:8000
+python preview.py --real          # use real ./data/last_run.json + ./history.csv
 ```
+
+Edit `dev/sample_last_run.json` (change `"status"` to `available`/`none`/
+`unclear`/`error`, or tweak the `balances`/`transcript`) to preview each state.
+`dev/` is gitignored, and your real `data/` and `history.csv` are never touched.
+
+(For a one-off render instead of the server:
+`python run.py --transcript "work is available" --dry-run --site site`.)
 
 ## Making changes later
 
@@ -282,6 +292,7 @@ Covers the keyword-matching detector, which runs with no API keys or network.
 run.py            One-shot entrypoint. Flags: --transcript/--audio/--dry-run,
                   --check, --test-notification, --site.
 scheduler.py      Optional always-on daily scheduler (local alternative).
+preview.py        Local dev server for the status page (auto-re-renders).
 config.py         All settings, loaded from .env / environment.
 crontab.example   Copy/paste cron schedule (local alternative).
 history.csv       Persistent log of (timestamp, status); shown on the page.
