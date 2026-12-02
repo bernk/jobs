@@ -67,6 +67,22 @@ def _format_date_time(ts: str) -> tuple[str, str]:
         return ts or "unknown", ""
 
 
+def _balances_block(balances: list[dict]) -> str:
+    if not balances:
+        return ""
+    items = []
+    for b in balances:
+        provider = html.escape(str(b.get("provider", "")))
+        currency = html.escape(str(b.get("currency", "")))
+        raw = b.get("balance")
+        try:
+            amount = f"{float(raw):,.2f}"
+        except (TypeError, ValueError):
+            amount = html.escape(str(raw))
+        items.append(f"<li><span class='bal-provider'>{provider}</span> {amount} {currency}</li>")
+    return "<h2>Account balance</h2><ul class=\"balances\">" + "".join(items) + "</ul>"
+
+
 def _history_table(rows: list[dict]) -> str:
     if not rows:
         return ""
@@ -112,6 +128,7 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
         body_block = f'<p class="muted">{note}</p>'
 
     method_note = f' · detected via {method_h}' if method_h else ""
+    balances_block = _balances_block(result.get("balances") or [])
     history_block = _history_table(history_rows or [])
 
     return f"""<!doctype html>
@@ -155,6 +172,9 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
     font-size: 0.95rem;
   }}
   .muted {{ color: var(--muted); }}
+  ul.balances {{ list-style: none; padding: 0; margin: 0 0 0.5rem; }}
+  ul.balances li {{ padding: 0.1rem 0; }}
+  .bal-provider {{ color: var(--muted); display: inline-block; min-width: 4.5rem; }}
   table.history {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
   table.history th, table.history td {{ text-align: left; padding: 0.4rem 0.5rem;
     border-bottom: 1px solid var(--border); white-space: nowrap; }}
@@ -172,6 +192,7 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
   <p class="when">{when_h}{method_note}</p>
   <p class="reason">{reason_h}</p>
   {body_block}
+  {balances_block}
   {history_block}
   <footer>Updated automatically after each scheduled call.</footer>
 </main>

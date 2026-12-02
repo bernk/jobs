@@ -13,7 +13,7 @@ from typing import Optional
 import config as config_module
 from config import Config
 
-from . import caller, detector, notifier, state, transcriber
+from . import balance, caller, detector, notifier, state, transcriber
 
 
 @dataclass
@@ -94,6 +94,17 @@ def run_once(
             error=str(exc),
         )
 
+    # Fetch account balance(s) for the status page (best-effort; never fatal).
+    try:
+        balances = balance.fetch_all(cfg)
+    except Exception as exc:
+        _log(f"Could not fetch balances: {exc}")
+        balances = []
+    if balances:
+        _log("Balances: " + ", ".join(
+            f"{b['provider']} {b['balance']} {b['currency']}" for b in balances
+        ))
+
     state.record_run(
         data_dir,
         {
@@ -104,6 +115,7 @@ def run_once(
             "transcript": result.transcript[:1000],
             "audio_path": result.audio_path,
             "error": result.error,
+            "balances": balances,
         },
     )
     return result

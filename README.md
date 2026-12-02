@@ -170,6 +170,11 @@ non-dry) run will publish to `https://<your-username>.github.io/jobs/`.
 point this at a line whose content must stay private. (Truly private Pages
 requires a GitHub Enterprise plan.)
 
+The page also shows your **Twilio account balance**, refreshed after every run
+(fetched from Twilio's Balance API; best-effort, so it's simply omitted if the
+lookup fails). OpenAI has no supported API to read a remaining credit balance
+with a normal API key, so it isn't shown.
+
 The page shows the **latest** result (status + transcript) and a **"Recent
 checks" list** — date, time (Pacific), and status for past runs. That history
 is stored in `history.csv` at the repo root and committed back by the workflow
