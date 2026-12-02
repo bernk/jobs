@@ -122,15 +122,23 @@ def run_once(
 
 
 def _maybe_notify(cfg: Config, det: detector.Detection, data_dir: Path, force: bool) -> bool:
-    should = det.status == "available" or (cfg.notify_on_unclear and det.status == "unclear")
+    should = (
+        cfg.notify_always
+        or det.status == "available"
+        or (cfg.notify_on_unclear and det.status == "unclear")
+    )
     if not should:
         return False
-    if not force and state.already_notified_today(data_dir, det.status):
+    # The daily de-dup guards against re-runs double-notifying the same result.
+    # Skip it when notify_always is on: each scheduled run should confirm it ran.
+    if not force and not cfg.notify_always and state.already_notified_today(data_dir, det.status):
         _log("Already notified for this result today; skipping duplicate.")
         return False
 
     if det.status == "available":
         subject = "Union job board: WORK IS AVAILABLE"
+    elif det.status == "none":
+        subject = "Union job board: no work"
     else:
         subject = "Union job board: result UNCLEAR — check manually"
     body = det.reason
