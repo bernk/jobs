@@ -1,14 +1,17 @@
-# Union job board monitor — daily schedule (recommended way to run it).
+# Union job board monitor — local schedule (alternative to GitHub Actions).
 #
-# Install with:   crontab -e     then paste a line below and adjust the path.
+# The live deployment runs on GitHub Actions; use this only if you'd rather run
+# it on your own always-on machine.
+#
+# Install with:   crontab -e     then paste a line below and adjust the paths.
 # View current:   crontab -l
 #
-# This runs the check every day at 7:00 AM in the given timezone and appends
-# output to a log file. Change the time by editing the "0 7 * * *" part:
+# This runs the check twice a day (08:00 and 14:00) in the given timezone and
+# appends output to a log file. Change the times by editing "0 8,14 * * *":
 #   minute hour day-of-month month day-of-week
-# e.g. "30 6 * * 1-5" = 6:30 AM Monday–Friday only.
+# e.g. "0 8,14 * * 1-5" = 8 AM and 2 PM Monday–Friday only.
 #
 # Point the paths at wherever you cloned this repo and your Python.
 
-CRON_TZ=America/New_York
-0 7 * * *  cd /path/to/jobs && /path/to/jobs/.venv/bin/python run.py >> /path/to/jobs/data/cron.log 2>&1
+CRON_TZ=America/Vancouver
+0 8,14 * * *  cd /path/to/jobs && /path/to/jobs/.venv/bin/python run.py >> /path/to/jobs/data/cron.log 2>&1

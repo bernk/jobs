@@ -1,23 +1,40 @@
 # Union Job Board Monitor
 
-Calls your union hall's job board hotline once each morning, records the
+Calls your union hall's job board hotline on a schedule, records the
 announcement, transcribes it to text, and figures out **whether work is
-available**. If it is, you get an email.
+available**. If it is, you get an email. It also publishes a simple status page
+with the latest result and a history of recent checks.
 
 It's intentionally simple: it only answers *"is there work or not?"* — it does
-**not** try to extract individual job details. Everything is configured in one
-file (`.env`) so it's easy to change later.
+**not** try to extract individual job details. Configuration lives in a `.env`
+file (locally) or in repository secrets + the workflow file (on GitHub Actions),
+so it's easy to change later.
+
+## Current setup
+
+This repo is wired to run **free on GitHub Actions**, **twice a day at 08:00 and
+14:00 Pacific**, with:
+
+- **Call + recording:** Twilio
+- **Transcription:** OpenAI Whisper — *or* free on-runner Whisper via `TRANSCRIBER=local`
+- **"Work available?" detection:** Claude (falls back to keyword matching if no key)
+- **Notification:** email (SMTP)
+- **Status page:** GitHub Pages — latest status + transcript, the Twilio balance, and a recent-checks history
+
+See **[Run it free on GitHub Actions](#run-it-for-free-on-github-actions-no-computer-of-your-own)**
+for the live setup; running locally is also documented.
 
 ## How it works
 
 ```
- ┌─ cron (once a morning) ─┐
- │                         ▼
+ ┌─ schedule (twice a day) ─┐
+ │                          ▼
  │   run.py  ──►  1. Call the hotline & record      (Twilio)
- │                2. Transcribe the recording        (Whisper)
+ │                2. Transcribe the recording        (OpenAI Whisper, or local)
  │                3. "Is work available?" yes/no      (Claude, or keywords)
  │                4. Email you if yes                 (SMTP)
- └─────────────────────────────────────────────────┘
+ │                5. Publish status + history page    (GitHub Pages)
+ └──────────────────────────────────────────────────┘
 ```
 
 Each step is a small, swappable module in `union_jobs/`.
@@ -37,16 +54,20 @@ Each step is a small, swappable module in `union_jobs/`.
    # then edit .env — see the comments in that file for every setting
    ```
    At minimum you need:
-   - A [Twilio](https://www.twilio.com) account + a voice-capable phone number
-     (places the call and records the announcement).
+   - A [Twilio](https://www.twilio.com) account to place the call and record the
+     announcement. `TWILIO_FROM_NUMBER` can be a Twilio number *or* your own
+     number added as a free **Verified Caller ID** (no purchase needed).
    - The union hotline number to call.
    - Email (SMTP) settings to be notified at — your mail provider's SMTP host,
      a username/password (for Gmail, an [App Password](https://support.google.com/accounts/answer/185833)),
      and the From/To addresses. *(Prefer a text instead? Set `NOTIFIER=sms` and
      `NOTIFY_TO_NUMBER`.)*
-   - A transcription backend: an [OpenAI](https://platform.openai.com) key
-     (default), **or** set `TRANSCRIBER=local` and `pip install faster-whisper`
-     to transcribe on your own machine with no extra key.
+   - A transcription backend (two options):
+     - **OpenAI Whisper** (current default): set `OPENAI_API_KEY`. Very accurate,
+       ~$0.006 per call.
+     - **Local Whisper** (free, no extra account): set `TRANSCRIBER=local` and
+       `pip install faster-whisper`. Runs on-device/on-runner; slightly slower
+       and a touch less accurate, but costs nothing and never hits a credit wall.
    - *(Optional)* an `ANTHROPIC_API_KEY` so Claude does the "is there work?"
      decision. Without it, the app automatically uses simple keyword matching.
 
@@ -66,7 +87,7 @@ python run.py --transcript "There is no work today, check back tomorrow."
 python run.py --audio data/some_recording.mp3 --dry-run
 ```
 
-`--dry-run` sends notifications to the console instead of your phone.
+`--dry-run` prints the notification to the console instead of actually sending it.
 
 ## Run it for real, once
 
@@ -78,20 +99,22 @@ This places the call, records, transcribes, decides, and emails you if there's
 work. Recordings and transcripts are saved under `data/`, and every run is
 logged to `data/runs.jsonl`.
 
-## Schedule it (once each morning)
+## Schedule it locally (alternative to GitHub Actions)
 
-**Recommended: cron.** See [`crontab.example`](crontab.example). The short
-version — run `crontab -e` and add:
+The live deployment uses GitHub Actions (next section). If you'd rather run it
+on your own always-on machine instead:
+
+**cron.** See [`crontab.example`](crontab.example). Run `crontab -e` and add a
+line like (times are illustrative — set your own):
 
 ```cron
-CRON_TZ=America/New_York
-0 7 * * *  cd /path/to/jobs && /path/to/jobs/.venv/bin/python run.py >> /path/to/jobs/data/cron.log 2>&1
+CRON_TZ=America/Vancouver
+0 8,14 * * *  cd /path/to/jobs && /path/to/jobs/.venv/bin/python run.py >> /path/to/jobs/data/cron.log 2>&1
 ```
 
-Change the time by editing `0 7 * * *` (`minute hour * * *`). For example
-`30 6 * * 1-5` is 6:30 AM on weekdays only.
+`0 8,14 * * *` runs at 08:00 and 14:00 (`minute hour day month weekday`).
 
-**Alternative: a long-running process.** If you'd rather not use cron:
+**A long-running process.** If you'd rather not use cron:
 ```bash
 python scheduler.py   # runs daily at RUN_AT / TIMEZONE from your .env
 ```
@@ -185,8 +208,8 @@ auto-disable.)
 Notes:
 - Dry-run test runs build the page but **don't** publish it or record history,
   so testing never overwrites the live page or pollutes the log.
-- If a morning's call or transcription fails, the page still updates and shows
-  the error status rather than going stale silently.
+- If a call or transcription fails, the page still updates and shows the error
+  status rather than going stale silently.
 
 Preview locally without deploying:
 ```bash
@@ -196,7 +219,9 @@ open site/index.html
 
 ## Making changes later
 
-Everything you'd want to tweak lives in `.env` — no code changes needed:
+Almost everything is a setting — no code changes needed. These are env vars in
+`.env` locally, or non-secret values near the top of the workflow file on GitHub
+Actions:
 
 | Want to… | Change |
 | --- | --- |
@@ -204,10 +229,10 @@ Everything you'd want to tweak lives in `.env` — no code changes needed:
 | Record longer/shorter | `RECORD_SECONDS` |
 | Press menu keys after connecting | `SEND_DIGITS` (e.g. `1`) |
 | Use a cheaper/faster classifier | `DETECTOR_MODEL=claude-haiku-5-5` |
-| Transcribe without an OpenAI key | `TRANSCRIBER=local` |
+| Transcribe for free (no OpenAI key) | `TRANSCRIBER=local` |
 | Not be notified on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |
 | Get a text instead of email | `NOTIFIER=sms` + `NOTIFY_TO_NUMBER` |
-| Change the time of day | the cron line, or `RUN_AT`/`TIMEZONE` |
+| Change when it runs | the `cron:` lines in the workflow (UTC = Pacific + 7); add/remove a line for more/fewer runs |
 
 Swapping a whole step (e.g. push/Slack instead of email, or Deepgram instead of
 Whisper) is a small function plus one branch in the matching module
@@ -228,13 +253,18 @@ To avoid double-notifying, it won't send the same result twice in one day (use
 
 ## Costs (rough)
 
-- Twilio: a per-minute charge for the outbound call (email notifications are
-  free; only `NOTIFIER=sms` adds a few cents per text).
-- OpenAI Whisper: a fraction of a cent per short recording (skip entirely with
-  `TRANSCRIBER=local`).
-- Claude: a tiny fraction of a cent per run; `claude-haiku-5-5` is cheapest and
-  plenty for a yes/no check. Skip entirely by leaving `ANTHROPIC_API_KEY` unset
-  (keyword matching is used instead).
+Running twice a day on GitHub Actions:
+
+- **Hosting:** free (GitHub Actions; ~a couple of minutes per run, well within
+  the free allowance). The status page (GitHub Pages) is free too.
+- **Twilio:** a per-minute charge for each outbound call (two short calls a day).
+  Email notifications are free; only `NOTIFIER=sms` would add per-text charges.
+  The remaining Twilio balance is shown on the status page.
+- **OpenAI Whisper:** ~$0.006 per call (a few dollars lasts a very long time).
+  Skip entirely with `TRANSCRIBER=local`.
+- **Claude:** a tiny fraction of a cent per run; `claude-haiku-5-5` is cheapest
+  and plenty for a yes/no check. Skip entirely by leaving `ANTHROPIC_API_KEY`
+  unset (keyword matching is used instead).
 
 ## Tests
 
@@ -247,16 +277,22 @@ Covers the keyword-matching detector, which runs with no API keys or network.
 ## Project layout
 
 ```
-run.py            One-shot entrypoint (what cron calls). Has test flags.
-scheduler.py      Optional always-on daily scheduler.
-config.py         All settings, loaded from .env.
-crontab.example   Copy/paste cron schedule.
+run.py            One-shot entrypoint. Flags: --transcript/--audio/--dry-run,
+                  --check, --test-notification, --site.
+scheduler.py      Optional always-on daily scheduler (local alternative).
+config.py         All settings, loaded from .env / environment.
+crontab.example   Copy/paste cron schedule (local alternative).
+history.csv       Persistent log of (timestamp, status); shown on the page.
+.github/workflows/job-board-check.yml   The scheduled GitHub Actions workflow.
 union_jobs/
   caller.py       Place the call + download the recording (Twilio).
-  transcriber.py  Audio → text (OpenAI Whisper, or local).
+  transcriber.py  Audio → text (OpenAI Whisper, or local faster-whisper).
   detector.py     Transcript → available / none / unclear (Claude or keywords).
   notifier.py     Send the alert (email/SMTP, Twilio SMS, or console).
+  balance.py      Fetch the Twilio account balance for the page.
+  site.py         Render the status + history page (GitHub Pages).
+  history.py      Append-only call log read/write.
   pipeline.py     Ties the steps together into one run.
-  state.py        Run history + once-a-day de-duplication.
+  state.py        Last-run record + once-a-day de-duplication.
 tests/            Detector tests.
 ```
