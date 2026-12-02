@@ -24,6 +24,11 @@ on:
         description: "Test email only — send a test message, no call/transcript/detection"
         type: boolean
         default: false
+  # Lets a reliable external cron service (e.g. cron-job.org) start a real run
+  # by POSTing to the repo's /dispatches endpoint. More dependable than GitHub's
+  # built-in `schedule`, which frequently delays or drops runs.
+  repository_dispatch:
+    types: [scheduled-run]
 
 # Permissions: publish to Pages, and commit the history log back to the repo.
 permissions:
