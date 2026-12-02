@@ -148,6 +148,33 @@ run on demand.
 - Each run is isolated: recordings/transcripts don't persist between runs, but
   they're uploaded as a downloadable **artifact** on each run for debugging.
 
+## Status page (GitHub Pages)
+
+Each run also publishes a one-page site showing the latest status and the
+transcribed announcement. The page is built by `union_jobs/site.py` from the
+most recent run and deployed to GitHub Pages by the `publish` job in the
+workflow.
+
+**Enable it once:** in the repo, go to **Settings → Pages**, and under "Build
+and deployment" set **Source: GitHub Actions**. The next scheduled (or manual
+non-dry) run will publish to `https://<your-username>.github.io/jobs/`.
+
+⚠️ **The page is public** — anyone with the URL can read the transcript. Don't
+point this at a line whose content must stay private. (Truly private Pages
+requires a GitHub Enterprise plan.)
+
+Notes:
+- Dry-run test runs build the page but **don't** publish it, so testing never
+  overwrites the live page.
+- If a morning's call or transcription fails, the page still updates and shows
+  the error status rather than going stale silently.
+
+Preview locally without deploying:
+```bash
+python run.py --transcript "work is available" --dry-run --site site
+open site/index.html
+```
+
 ## Making changes later
 
 Everything you'd want to tweak lives in `.env` — no code changes needed:

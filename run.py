@@ -37,6 +37,11 @@ def main() -> int:
         action="store_true",
         help="Report configuration problems and exit without doing anything.",
     )
+    parser.add_argument(
+        "--site",
+        metavar="DIR",
+        help="After the run, write a status page to DIR/index.html.",
+    )
     args = parser.parse_args()
 
     cfg = Config.load()
@@ -70,6 +75,14 @@ def main() -> int:
         audio_override=Path(args.audio) if args.audio else None,
         force_notify=args.force_notify,
     )
+
+    if args.site:
+        from union_jobs import site
+        import config as config_module
+        out = Path(args.site) / "index.html"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(site.render_from_last_run(config_module.DATA_DIR / "last_run.json"))
+        print(f"Wrote status page: {out}")
 
     print(f"\nResult: {result.status.upper()} ({result.method or 'n/a'})")
     print(f"Reason: {result.reason}")

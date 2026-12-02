@@ -20,6 +20,17 @@ on:
         type: boolean
         default: true
 
+# Permissions needed to publish the status page to GitHub Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# If two runs overlap, let the newer one finish the Pages deploy.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -43,14 +54,14 @@ jobs:
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          # SMS notification target (used because NOTIFIER=sms below):
-          NOTIFY_TO_NUMBER: ${{ secrets.NOTIFY_TO_NUMBER }}
-          # Email settings — only used if you switch NOTIFIER back to "email":
+          # Email settings (used because NOTIFIER=email below):
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           NOTIFY_EMAIL_FROM: ${{ secrets.NOTIFY_EMAIL_FROM }}
           NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          # SMS target — only used if you switch NOTIFIER to "sms":
+          NOTIFY_TO_NUMBER: ${{ secrets.NOTIFY_TO_NUMBER }}
           # Optional — set this secret to let Claude do the detection; leave it
           # unset to use the built-in keyword matching instead:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -69,11 +80,27 @@ jobs:
           # Inputs from a manual (workflow_dispatch) run; empty on scheduled runs.
           INPUT_TRANSCRIPT: ${{ github.event.inputs.transcript }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        # Don't fail the whole job if the call/transcription errors — we still
+        # want to publish a status page (it'll show the error). The log still
+        # shows what went wrong.
+        continue-on-error: true
         run: |
           args=()
           [ -n "$INPUT_TRANSCRIPT" ] && args+=(--transcript "$INPUT_TRANSCRIPT")
           [ "$INPUT_DRY_RUN" = "true" ] && args+=(--dry-run)
           python run.py "${args[@]}"
+
+      - name: Build the status page
+        if: always()
+        run: |
+          mkdir -p site
+          python -m union_jobs.site data/last_run.json site/index.html
+
+      - name: Upload the status page for GitHub Pages
+        if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
 
       - name: Save recording & transcript (for debugging)
         if: always()
@@ -83,3 +110,16 @@ jobs:
           path: data/
           if-no-files-found: ignore
           retention-days: 7
+
+  # Publishes the page built above to GitHub Pages. Skipped for dry-run tests,
+  # so a manual test never overwrites the live page.
+  publish:
+    needs: check
+    if: ${{ github.event.inputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

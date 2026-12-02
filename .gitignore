@@ -6,6 +6,9 @@ data/
 *.mp3
 *.wav
 
+# Generated status page (published to GitHub Pages from the workflow)
+site/
+
 # Python
 __pycache__/
 *.py[cod]
