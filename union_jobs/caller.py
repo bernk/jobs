@@ -36,6 +36,9 @@ def place_call_and_record(cfg: Config, out_dir: Path) -> Path:
         from_=cfg.twilio_from_number,
         twiml=_twiml(cfg.record_seconds),
         record=True,
+        # Trim leading/trailing silence from the recording, so the long dead air
+        # after the announcement's beep isn't saved or transcribed.
+        trim="trim-silence",
         # Hard ceiling so a misbehaving call can't run forever.
         time_limit=cfg.record_seconds + 15,
     )
