@@ -152,14 +152,19 @@ purchased, verified toll-free number — email avoids all of that.)
 Non-secret settings (record length, models, schedule) are plain values near the
 top of the workflow file — edit them there.
 
-**2. Set the time.** The `cron:` lines in the workflow are in **UTC** (GitHub
-doesn't support timezones). It's set to run **twice daily, around 08:00 and
-14:00 Pacific** (`9 15` and `9 21` UTC). Vancouver is permanently on PDT
-(UTC−7), so **Pacific + 7 = UTC** with no seasonal drift — to change a time,
-convert your Pacific time to UTC and edit the matching line. **Keep the minute
-off `:00`** — GitHub delays or drops scheduled runs set to the top of the hour
-(peak load), which is why these use `:09`. Scheduled runs are best-effort and
-may still fire a few minutes late.
+**2. The schedule is driven by an external cron.** GitHub's built-in `schedule`
+(cron) trigger does **not** fire for this repo (verified over many slots — a
+GitHub platform/account-side limitation), so the workflow has **no `schedule:`
+trigger**. Instead it's started twice daily by a [cron-job.org](https://cron-job.org)
+job that POSTs to the repo's dispatch endpoint:
+
+- **URL:** `POST https://api.github.com/repos/bernk/jobs/dispatches`
+- **Headers:** `Authorization: Bearer <fine-grained PAT with Contents: read & write>`, `Accept: application/vnd.github+json`
+- **Body:** `{"event_type":"scheduled-run"}` (matches the workflow's `repository_dispatch` type)
+- **Schedule:** 15:00 and 21:00 **UTC** = 08:00 and 14:00 Pacific (Vancouver is permanently UTC−7). Change the times in cron-job.org, not in the workflow.
+
+This fires the `repository_dispatch` trigger, which runs exactly like a real
+scheduled run. External cron services fire reliably, unlike GitHub's scheduler.
 
 **3. Test it without waiting for morning.** On the repo's **Actions** tab,
 choose *Union job board check → Run workflow*. Leave "dry run" checked and type
@@ -174,9 +179,9 @@ clean pass/fail check of your SMTP settings. Locally the equivalent is
 `python run.py --test-notification`.
 
 **Keep in mind:**
-- GitHub **auto-disables scheduled workflows after 60 days with no repo
-  activity** — push an occasional commit (or re-enable it in the Actions tab) to
-  keep it alive.
+- Scheduling is external (cron-job.org), so GitHub's 60-day auto-disable of
+  *scheduled* workflows doesn't apply here. (The history commits also keep the
+  repo active regardless.)
 - Each run is isolated: recordings/transcripts don't persist between runs, but
   they're uploaded as a downloadable **artifact** on each run for debugging.
 

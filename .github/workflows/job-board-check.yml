@@ -1,14 +1,17 @@
 name: Union job board check
 
-# Runs the daily check on GitHub's servers — no computer of your own needed.
+# Runs the check on GitHub's servers — no computer of your own needed.
+#
+# NOTE: there is intentionally no `schedule:` trigger. GitHub's built-in cron
+# scheduler does not fire for this repo (verified: 0 scheduled runs over many
+# mature slots). The schedule is driven externally instead: a cron-job.org job
+# POSTs to the repo's /dispatches endpoint at 08:00 and 14:00 Pacific
+# (15:00/21:00 UTC), firing the repository_dispatch trigger below.
 on:
-  schedule:
-    # Cron is UTC only. Vancouver is permanently on PDT (UTC-7), so Pacific + 7
-    # = UTC with no seasonal drift. Minutes are deliberately OFF the top of the
-    # hour: GitHub frequently delays or drops scheduled runs set to :00 (peak
-    # load). Timing is still best-effort and may run a few minutes late.
-    - cron: "9 15 * * *"   # ~08:09 Pacific
-    - cron: "9 21 * * *"   # ~14:09 Pacific
+  # Reliable twice-daily schedule, driven by an external cron (cron-job.org)
+  # POSTing {"event_type":"scheduled-run"} to POST /repos/bernk/jobs/dispatches.
+  repository_dispatch:
+    types: [scheduled-run]
   # Lets you trigger a run by hand from the repo's Actions tab (for testing).
   workflow_dispatch:
     inputs:
@@ -24,11 +27,6 @@ on:
         description: "Test email only — send a test message, no call/transcript/detection"
         type: boolean
         default: false
-  # Lets a reliable external cron service (e.g. cron-job.org) start a real run
-  # by POSTing to the repo's /dispatches endpoint. More dependable than GitHub's
-  # built-in `schedule`, which frequently delays or drops runs.
-  repository_dispatch:
-    types: [scheduled-run]
 
 # Permissions: publish to Pages, and commit the history log back to the repo.
 permissions:
