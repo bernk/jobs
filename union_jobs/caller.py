@@ -50,7 +50,7 @@ def place_call_and_record(cfg: Config, out_dir: Path) -> Path:
     if status not in ("completed",):
         raise CallError(f"Call did not complete (status={status!r}).")
 
-    recording = _wait_for_recording(client, call.sid, timeout=60)
+    recording = _wait_for_recording(client, call.sid, timeout=120)
     if recording is None:
         raise CallError("Call completed but no recording was produced.")
 
@@ -71,27 +71,40 @@ def _wait_for_call(client, call_sid: str, timeout: int) -> str:
 
 
 def _wait_for_recording(client, call_sid: str, timeout: int):
-    # Recordings can take a few seconds to appear after the call ends.
+    # A recording appears in the list while it's still being processed; its
+    # .mp3 media 404s until the status is "completed". Wait for completed.
     deadline = time.time() + timeout
+    last = None
     while time.time() < deadline:
         recordings = client.recordings.list(call_sid=call_sid, limit=1)
         if recordings:
-            return recordings[0]
+            last = recordings[0]
+            if last.status == "completed":
+                return last
         time.sleep(3)
-    return None
+    return last  # best effort if it never reports completed; download retries
 
 
-def _download_recording(cfg: Config, recording_sid: str, out_dir: Path) -> Path:
+def _download_recording(
+    cfg: Config, recording_sid: str, out_dir: Path, attempts: int = 6, delay: int = 5
+) -> Path:
     url = (
         f"https://api.twilio.com/2010-04-01/Accounts/"
         f"{cfg.twilio_account_sid}/Recordings/{recording_sid}.mp3"
     )
-    resp = requests.get(
-        url,
-        auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
-        timeout=60,
-    )
-    resp.raise_for_status()
-    dest = out_dir / f"{recording_sid}.mp3"
-    dest.write_bytes(resp.content)
-    return dest
+    for attempt in range(attempts):
+        resp = requests.get(
+            url,
+            auth=(cfg.twilio_account_sid, cfg.twilio_auth_token),
+            timeout=60,
+        )
+        # The media can still 404 briefly even after the recording "completes"
+        # (Twilio eventual consistency). Retry a few times before giving up.
+        if resp.status_code == 404 and attempt < attempts - 1:
+            time.sleep(delay)
+            continue
+        resp.raise_for_status()
+        dest = out_dir / f"{recording_sid}.mp3"
+        dest.write_bytes(resp.content)
+        return dest
+    raise CallError(f"Recording media never became available: {recording_sid}")
