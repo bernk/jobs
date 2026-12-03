@@ -39,8 +39,10 @@ def place_call_and_record(cfg: Config, out_dir: Path) -> Path:
         # Trim leading/trailing silence from the recording, so the long dead air
         # after the announcement's beep isn't saved or transcribed.
         trim="trim-silence",
-        # Hard ceiling so a misbehaving call can't run forever.
-        time_limit=cfg.record_seconds + 15,
+        # Hard ceiling on call length. Kept just above the recording window and
+        # under 60s, so a call can never be billed more than one minute (Twilio
+        # rounds call time up to the next whole minute).
+        time_limit=cfg.record_seconds + 3,
     )
     if cfg.send_digits:
         # Digits to dial once the call connects (e.g. to reach a menu option).
