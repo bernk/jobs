@@ -78,10 +78,6 @@ class Config:
     # SMS (Twilio) backend.
     notify_to_number: str
 
-    # Schedule (for scheduler.py).
-    run_at: str
-    timezone: str
-
     @classmethod
     def load(cls) -> "Config":
         return cls(
@@ -108,8 +104,6 @@ class Config:
             notify_email_from=_get("NOTIFY_EMAIL_FROM"),
             notify_email_to=_get("NOTIFY_EMAIL_TO"),
             notify_to_number=_get("NOTIFY_TO_NUMBER"),
-            run_at=_get("RUN_AT", "07:00"),
-            timezone=_get("TIMEZONE", "America/New_York"),
         )
 
     def validate_for_call(self) -> list[str]:

@@ -258,7 +258,3 @@ union_jobs/
   state.py        Last-run record + de-duplication.
 tests/            Detector tests.
 ```
-
-*(`scheduler.py` and `crontab.example` are also included as a local-cron
-alternative to the GitHub Actions + cron-job.org deployment, but aren't used in
-the live setup.)*
