@@ -6,14 +6,14 @@ parameters let you exercise detection/notification without placing a real call.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import config as config_module
 from config import Config
 
-from . import balance, caller, detector, notifier, state, transcriber
+from . import balance, caller, detector, notifier, site, state, transcriber
 
 
 @dataclass
@@ -46,6 +46,7 @@ def run_once(
     """
     data_dir = config_module.DATA_DIR
     audio_path: Optional[Path] = None
+    transcript = ""
 
     try:
         # 1 + 2. Get a transcript — from an override, an audio file, or a real call.
@@ -74,25 +75,25 @@ def run_once(
         )
         _log(f"Detection [{det.method}]: {det.status} — {det.reason}")
 
-        # 4. Notify if appropriate.
-        notified = _maybe_notify(cfg, det, data_dir, force_notify)
-
         result = RunResult(
             status=det.status,
             reason=det.reason,
             method=det.method,
             transcript=transcript,
             audio_path=str(audio_path) if audio_path else None,
-            notified=notified,
         )
     except Exception as exc:
         _log(f"ERROR: {exc}")
         result = RunResult(
             status="error",
             reason=str(exc),
+            transcript=transcript,
             audio_path=str(audio_path) if audio_path else None,
             error=str(exc),
         )
+
+    # 4. Notify (available / none / unclear / error), based on the final result.
+    result.notified = _notify(cfg, result, data_dir, force_notify)
 
     # Fetch account balance(s) for the status page (best-effort; never fatal).
     try:
@@ -121,37 +122,49 @@ def run_once(
     return result
 
 
-def _maybe_notify(cfg: Config, det: detector.Detection, data_dir: Path, force: bool) -> bool:
+# Status -> the label used in the email subject "L400: <label>".
+_SUBJECT_LABEL = {
+    "available": "Work Available",
+    "none": "No Work",
+    "unclear": "Unclear",
+    "error": "Error",
+}
+
+
+def _notify(cfg: Config, result: "RunResult", data_dir: Path, force: bool) -> bool:
+    status = result.status
+    # Always alert on work or an error; "no work" only in heartbeat mode.
     should = (
         cfg.notify_always
-        or det.status == "available"
-        or (cfg.notify_on_unclear and det.status == "unclear")
+        or status in ("available", "error")
+        or (cfg.notify_on_unclear and status == "unclear")
     )
     if not should:
         return False
     # The daily de-dup guards against re-runs double-notifying the same result.
     # Skip it when notify_always is on: each scheduled run should confirm it ran.
-    if not force and not cfg.notify_always and state.already_notified_today(data_dir, det.status):
+    if not force and not cfg.notify_always and state.already_notified_today(data_dir, status):
         _log("Already notified for this result today; skipping duplicate.")
         return False
 
-    if det.status == "available":
-        subject = "Union job board: WORK IS AVAILABLE"
-    elif det.status == "none":
-        subject = "Union job board: no work"
-    else:
-        subject = "Union job board: result UNCLEAR — check manually"
-    body = det.reason
+    subject = f"L400: {_SUBJECT_LABEL.get(status, status.title() or 'Unknown')}"
 
-    _log(f"Sending notification via '{cfg.notifier}': {subject} — {body}")
+    # Body: the transcript (or the error message on failure), then the date/time.
+    if status == "error":
+        main = (result.error or result.reason or "The check failed.").strip()
+    else:
+        main = (result.transcript or "").strip() or "(no transcript)"
+    when = site._format_timestamp(datetime.now(timezone.utc).isoformat())
+    body = f"{main}\n\n{when}"
+
+    _log(f"Sending notification via '{cfg.notifier}': {subject}")
     try:
         notifier.notify(cfg, body, subject=subject)
     except Exception as exc:
-        # A notification failure must not discard the detection result — the
-        # call and transcription succeeded; only the alert didn't go out.
-        _log(f"WARNING: notification failed ({exc}). Detection result is kept.")
+        # A notification failure must not discard the detection result.
+        _log(f"WARNING: notification failed ({exc}). Result is kept.")
         return False
-    state.mark_notified(data_dir, det.status)
+    state.mark_notified(data_dir, status)
     return True
 
 
