@@ -6,7 +6,8 @@ name: Schedule probe
 # scheduling is confirmed working on the real workflow.
 on:
   schedule:
-    - cron: "23 6 * * *"   # ~early-morning UTC test slot (iterated during debugging)
+    - cron: "7,37 * * * *"   # fire at :07 and :37 every hour (off-peak), left stable
+                             # so GitHub has many mature slots — not a just-created one
   workflow_dispatch:
 
 jobs:
