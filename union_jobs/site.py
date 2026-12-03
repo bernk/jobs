@@ -70,17 +70,17 @@ def _format_date_time(ts: str) -> tuple[str, str]:
 def _balances_block(balances: list[dict]) -> str:
     if not balances:
         return ""
-    items = []
+    parts = []
     for b in balances:
-        provider = html.escape(str(b.get("provider", "")))
-        currency = html.escape(str(b.get("currency", "")))
+        provider = str(b.get("provider", ""))
+        currency = str(b.get("currency", ""))
         raw = b.get("balance")
         try:
             amount = f"{float(raw):,.2f}"
         except (TypeError, ValueError):
-            amount = html.escape(str(raw))
-        items.append(f"<li><span class='bal-provider'>{provider}</span> {amount} {currency}</li>")
-    return "<h2>Account balance</h2><ul class=\"balances\">" + "".join(items) + "</ul>"
+            amount = str(raw)
+        parts.append(f"{provider} balance: {amount} {currency}".strip())
+    return '<p class="balances">' + html.escape("  ·  ".join(parts)) + "</p>"
 
 
 def _history_table(rows: list[dict]) -> str:
@@ -96,7 +96,7 @@ def _history_table(rows: list[dict]) -> str:
             f'<td><span class="dot" style="background:{color}"></span>{html.escape(label)}</td></tr>'
         )
     return (
-        "<h2>Recent checks</h2>"
+        "<h2>History</h2>"
         '<table class="history"><thead><tr><th>Date</th><th>Time</th><th>Result</th></tr></thead>'
         "<tbody>" + "".join(body) + "</tbody></table>"
     )
@@ -104,30 +104,25 @@ def _history_table(rows: list[dict]) -> str:
 
 def render(result: dict, history_rows: list[dict] | None = None) -> str:
     status = str(result.get("status", "")).lower()
-    label, color = _STATUS.get(status, ("No data yet", "#6e7781"))
     when = _format_timestamp(result.get("timestamp", ""))
-    reason = result.get("reason") or ""
-    method = result.get("method") or ""
     transcript = (result.get("transcript") or "").strip()
     error = result.get("error") or ""
 
-    # Everything below is escaped — the transcript is machine-generated text
-    # from a phone line and must never be injected into the page as raw HTML.
-    label_h = html.escape(label)
-    when_h = html.escape(when)
-    reason_h = html.escape(reason)
-    method_h = html.escape(method)
-
-    if transcript:
-        body_block = (
-            '<h2>Transcribed announcement</h2>'
-            f'<pre class="transcript">{html.escape(transcript)}</pre>'
-        )
+    # The transcript box, colored by status. Everything is escaped — the
+    # transcript is machine-generated text from a phone line and must never be
+    # injected into the page as raw HTML.
+    if status == "error":
+        box_cls, box_text = "transcript error", (error or "The check failed.")
+    elif status == "available":
+        box_cls, box_text = "transcript available", (transcript or "Work is available.")
+    elif transcript:
+        box_cls, box_text = "transcript", transcript
     else:
-        note = html.escape(error) if error else "No transcript was recorded for this run."
-        body_block = f'<p class="muted">{note}</p>'
+        box_cls = "transcript"
+        box_text = "No check has run yet." if status == "" else "No transcript was recorded."
+    transcript_box = f'<pre class="{box_cls}">{html.escape(box_text)}</pre>'
 
-    method_note = f' · detected via {method_h}' if method_h else ""
+    when_h = html.escape(when)
     balances_block = _balances_block(result.get("balances") or [])
     history_block = _history_table(history_rows or [])
 
@@ -136,11 +131,11 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Union Job Board — Latest Check</title>
+<title>Job Board Status</title>
 <style>
   :root {{
     --bg: #ffffff; --fg: #1f2328; --muted: #6e7781;
-    --card: #f6f8fa; --border: #d0d7de; --accent: {color};
+    --card: #f6f8fa; --border: #d0d7de;
   }}
   @media (prefers-color-scheme: dark) {{
     :root {{
@@ -155,46 +150,34 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
     display: flex; justify-content: center; padding: 24px 16px;
   }}
   main {{ width: 100%; max-width: 640px; }}
-  h1 {{ font-size: 1.15rem; font-weight: 600; margin: 0 0 1.25rem; color: var(--muted); }}
-  .badge {{
-    display: inline-block; background: var(--accent); color: #fff;
-    font-size: 1.5rem; font-weight: 700; padding: 0.5rem 1rem;
-    border-radius: 10px; margin-bottom: 0.75rem;
-  }}
-  .when {{ color: var(--muted); margin: 0 0 1.5rem; }}
+  h1 {{ font-size: 1.4rem; font-weight: 600; margin: 0 0 1rem; color: var(--fg); }}
   h2 {{ font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em;
-        color: var(--muted); margin: 1.5rem 0 0.5rem; }}
-  .reason {{ margin: 0 0 0.5rem; }}
+        color: var(--muted); margin: 2rem 0 0.5rem; }}
   .transcript {{
     background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    padding: 1rem; white-space: pre-wrap; word-wrap: break-word;
+    padding: 1rem; margin: 0; white-space: pre-wrap; word-wrap: break-word;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.95rem;
   }}
-  .muted {{ color: var(--muted); }}
-  ul.balances {{ list-style: none; padding: 0; margin: 0 0 0.5rem; }}
-  ul.balances li {{ padding: 0.1rem 0; }}
-  .bal-provider {{ color: var(--muted); display: inline-block; min-width: 4.5rem; }}
+  .transcript.available {{ border-color: #1a7f37; background: rgba(35, 134, 54, 0.14); }}
+  .transcript.error {{ border-color: #cf222e; background: rgba(207, 34, 46, 0.14); }}
+  .when {{ color: var(--muted); margin: 0.75rem 0 1rem; }}
   table.history {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
   table.history th, table.history td {{ text-align: left; padding: 0.4rem 0.5rem;
     border-bottom: 1px solid var(--border); white-space: nowrap; }}
   table.history th {{ color: var(--muted); font-weight: 600; }}
   .dot {{ display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%;
           margin-right: 0.4rem; vertical-align: middle; }}
-  footer {{ margin-top: 2rem; color: var(--muted); font-size: 0.85rem;
-            border-top: 1px solid var(--border); padding-top: 1rem; }}
+  .balances {{ color: var(--muted); font-size: 0.8rem; margin-top: 2.5rem; }}
 </style>
 </head>
 <body>
 <main>
-  <h1>Union Job Board — Latest Check</h1>
-  <div class="badge">{label_h}</div>
-  <p class="when">{when_h}{method_note}</p>
-  <p class="reason">{reason_h}</p>
-  {body_block}
-  {balances_block}
+  <h1>Job Board Status</h1>
+  {transcript_box}
+  <p class="when">{when_h}</p>
   {history_block}
-  <footer>Updated automatically after each scheduled call.</footer>
+  {balances_block}
 </main>
 </body>
 </html>
