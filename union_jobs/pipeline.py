@@ -157,12 +157,9 @@ def _notify(cfg: Config, result: "RunResult", data_dir: Path, force: bool) -> bo
     when = site._format_timestamp(datetime.now(timezone.utc).isoformat())
     body = f"{main}\n\n{when}"
 
-    # When there's work, include a tappable call link to the union hall.
-    call_number = cfg.hotline_number if status == "available" else ""
-
     _log(f"Sending notification via '{cfg.notifier}': {subject}")
     try:
-        notifier.notify(cfg, body, subject=subject, call_number=call_number)
+        notifier.notify(cfg, body, subject=subject)
     except Exception as exc:
         # A notification failure must not discard the detection result.
         _log(f"WARNING: notification failed ({exc}). Result is kept.")
