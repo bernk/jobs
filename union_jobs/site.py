@@ -153,15 +153,19 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
   h1 {{ font-size: 1.4rem; font-weight: 600; margin: 0 0 1rem; color: var(--fg); }}
   h2 {{ font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em;
         color: var(--muted); margin: 2rem 0 0.5rem; }}
+  /* Message box styled like a Bootstrap 4 alert (secondary / success / danger),
+     keeping the monospace font. */
   .transcript {{
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    padding: 1rem; margin: 0; white-space: pre-wrap; word-wrap: break-word;
+    padding: .75rem 1.25rem; margin: 0;
+    border: 1px solid transparent; border-radius: .25rem;
+    white-space: pre-wrap; word-wrap: break-word;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.95rem;
+    color: #383d41; background-color: #e2e3e5; border-color: #d6d8db;  /* secondary */
   }}
-  .transcript.available {{ border-color: #1a7f37; background: rgba(35, 134, 54, 0.14); }}
-  .transcript.error {{ border-color: #cf222e; background: rgba(207, 34, 46, 0.14); }}
-  .when {{ color: var(--muted); margin: 0.75rem 0 1rem; }}
+  .transcript.available {{ color: #155724; background-color: #d4edda; border-color: #c3e6cb; }}
+  .transcript.error {{ color: #721c24; background-color: #f8d7da; border-color: #f5c6cb; }}
+  .when {{ color: var(--muted); margin: 0 0 0.75rem; }}
   table.history {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
   table.history th, table.history td {{ text-align: left; padding: 0.4rem 0.5rem;
     border-bottom: 1px solid var(--border); white-space: nowrap; }}
@@ -174,8 +178,8 @@ def render(result: dict, history_rows: list[dict] | None = None) -> str:
 <body>
 <main>
   <h1>Job Board Status</h1>
-  {transcript_box}
   <p class="when">{when_h}</p>
+  {transcript_box}
   {history_block}
   {balances_block}
 </main>
