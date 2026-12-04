@@ -82,8 +82,6 @@ jobs:
           TRANSCRIBE_PROMPT: ""   # blank = built-in default; add your local's name/terms to improve accuracy
           DETECTOR_MODEL: "gpt-4o-mini"   # OpenAI model for the yes/no decision (reuses OPENAI_API_KEY)
           NOTIFIER: "email"
-          NOTIFY_ON_UNCLEAR: "true"
-          NOTIFY_ALWAYS: "true"       # email on every run (incl. no-work) so you know it ran
           SMTP_PORT: "587"
           SMTP_USE_TLS: "true"
 

@@ -36,13 +36,11 @@ def run_once(
     *,
     transcript_override: Optional[str] = None,
     audio_override: Optional[Path] = None,
-    force_notify: bool = False,
 ) -> RunResult:
     """Run the full pipeline once.
 
     transcript_override: skip calling + transcription, classify this text.
     audio_override: skip calling, transcribe this existing audio file.
-    force_notify: send the notification even if we already notified today.
     """
     data_dir = config_module.DATA_DIR
     audio_path: Optional[Path] = None
@@ -92,8 +90,8 @@ def run_once(
             error=str(exc),
         )
 
-    # 4. Notify (available / none / unclear / error), based on the final result.
-    result.notified = _notify(cfg, result, data_dir, force_notify)
+    # 4. Notify on available / unclear / error (never a clear "no work").
+    result.notified = _notify(cfg, result)
 
     # Fetch account balance(s) for the status page (best-effort; never fatal).
     try:
@@ -131,20 +129,10 @@ _SUBJECT_LABEL = {
 }
 
 
-def _notify(cfg: Config, result: "RunResult", data_dir: Path, force: bool) -> bool:
+def _notify(cfg: Config, result: "RunResult") -> bool:
     status = result.status
-    # Always alert on work or an error; "no work" only in heartbeat mode.
-    should = (
-        cfg.notify_always
-        or status in ("available", "error")
-        or (cfg.notify_on_unclear and status == "unclear")
-    )
-    if not should:
-        return False
-    # The daily de-dup guards against re-runs double-notifying the same result.
-    # Skip it when notify_always is on: each scheduled run should confirm it ran.
-    if not force and not cfg.notify_always and state.already_notified_today(data_dir, status):
-        _log("Already notified for this result today; skipping duplicate.")
+    # Email only on available, unclear, or an error — never on a clear "no work".
+    if status not in ("available", "unclear", "error"):
         return False
 
     subject = f"L400: {_SUBJECT_LABEL.get(status, status.title() or 'Unknown')}"
@@ -164,7 +152,6 @@ def _notify(cfg: Config, result: "RunResult", data_dir: Path, force: bool) -> bo
         # A notification failure must not discard the detection result.
         _log(f"WARNING: notification failed ({exc}). Result is kept.")
         return False
-    state.mark_notified(data_dir, status)
     return True
 
 

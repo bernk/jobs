@@ -125,8 +125,6 @@ Almost everything is a setting (env var in `.env`, or a value in the workflow's
 | Transcribe for free (no OpenAI key) | `TRANSCRIBER=local` |
 | Improve transcription of your local's jargon | `TRANSCRIBE_PROMPT` (Whisper vocabulary hint) / `TRANSCRIBE_LANGUAGE` |
 | Use a different classifier model | `DETECTOR_MODEL` (any OpenAI chat model) |
-| Email **only** when there's work | `NOTIFY_ALWAYS=false` (see below) |
-| Stop notifying on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |
 | Change **when** it runs | the cron times in **cron-job.org** (not the repo) |
 
 Swapping a whole step (e.g. Slack instead of email, Deepgram instead of Whisper)
@@ -136,14 +134,14 @@ is a small function plus one branch in the relevant module.
 
 The classifier returns one of:
 
-- **available** — there's work → you're notified.
+- **available** — there's work.
 - **none** — no work.
 - **unclear** — empty/garbled/ambiguous.
 
-Notification behavior is currently **`NOTIFY_ALWAYS=true`**, so you get an email
-on **every run** (including "no work") — a heartbeat confirming the check ran.
-Set `NOTIFY_ALWAYS=false` to be emailed only on **available** (and **unclear**,
-unless you also set `NOTIFY_ON_UNCLEAR=false`).
+You get an email **only** when the result is **available** or **unclear**, or
+when the pipeline **errors** (bad call, transcription/network failure, etc.). A
+clear **"no work"** sends nothing. The email subject is `L400: <status>` and the
+body is the transcript (or the error message), followed by the date/time.
 
 ## Costs (rough, at 3 runs/day)
 

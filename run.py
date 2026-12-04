@@ -28,11 +28,6 @@ def main() -> int:
         help="Run normally but route notifications to the console instead of sending.",
     )
     parser.add_argument(
-        "--force-notify",
-        action="store_true",
-        help="Send the notification even if one was already sent today.",
-    )
-    parser.add_argument(
         "--check",
         action="store_true",
         help="Report configuration problems and exit without doing anything.",
@@ -109,7 +104,6 @@ def main() -> int:
         cfg,
         transcript_override=args.transcript,
         audio_override=Path(args.audio) if args.audio else None,
-        force_notify=args.force_notify,
     )
 
     if args.site:

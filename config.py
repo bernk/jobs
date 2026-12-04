@@ -74,8 +74,6 @@ class Config:
 
     # Notification.
     notifier: str
-    notify_on_unclear: bool
-    notify_always: bool
     # Email (SMTP) backend.
     smtp_host: str
     smtp_port: int
@@ -104,8 +102,6 @@ class Config:
             local_whisper_model=_get("LOCAL_WHISPER_MODEL", "base"),
             detector_model=_get("DETECTOR_MODEL", "gpt-4o-mini"),
             notifier=_get("NOTIFIER", "email").lower(),
-            notify_on_unclear=_get_bool("NOTIFY_ON_UNCLEAR", True),
-            notify_always=_get_bool("NOTIFY_ALWAYS", False),
             smtp_host=_get("SMTP_HOST"),
             smtp_port=_get_int("SMTP_PORT", 587),
             smtp_username=_get("SMTP_USERNAME"),
