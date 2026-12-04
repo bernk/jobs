@@ -21,6 +21,14 @@ DATA_DIR = PROJECT_ROOT / "data"
 RECORDINGS_DIR = DATA_DIR / "recordings"
 TRANSCRIPTS_DIR = DATA_DIR / "transcripts"
 
+# Default hint passed to Whisper to bias it toward the hotline's vocabulary.
+# Override with TRANSCRIBE_PROMPT (e.g. add your local's name and common terms).
+_DEFAULT_TRANSCRIBE_PROMPT = (
+    "Recorded announcement from a labor union hall's job dispatch hotline about "
+    "whether work is available: job calls, dispatches, openings, classifications, "
+    "and reporting to the hall."
+)
+
 
 def _get(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
@@ -57,6 +65,8 @@ class Config:
     transcriber: str
     openai_api_key: str
     openai_transcribe_model: str
+    transcribe_prompt: str
+    transcribe_language: str
     local_whisper_model: str
 
     # Detection (reuses the OpenAI key above).
@@ -89,6 +99,8 @@ class Config:
             transcriber=_get("TRANSCRIBER", "openai").lower(),
             openai_api_key=_get("OPENAI_API_KEY"),
             openai_transcribe_model=_get("OPENAI_TRANSCRIBE_MODEL", "whisper-1"),
+            transcribe_prompt=_get("TRANSCRIBE_PROMPT") or _DEFAULT_TRANSCRIBE_PROMPT,
+            transcribe_language=_get("TRANSCRIBE_LANGUAGE", "en"),
             local_whisper_model=_get("LOCAL_WHISPER_MODEL", "base"),
             detector_model=_get("DETECTOR_MODEL", "gpt-4o-mini"),
             notifier=_get("NOTIFIER", "email").lower(),

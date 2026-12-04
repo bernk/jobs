@@ -33,11 +33,20 @@ def _transcribe_openai(cfg: Config, audio_path: Path) -> str:
         raise TranscriptionError("OPENAI_API_KEY is not set.")
     from openai import OpenAI
 
+    # `prompt` biases Whisper toward expected vocabulary/phrasing (~224 tokens);
+    # `language` avoids misdetection. Both are optional per-call hints.
+    extra: dict = {}
+    if cfg.transcribe_language:
+        extra["language"] = cfg.transcribe_language
+    if cfg.transcribe_prompt:
+        extra["prompt"] = cfg.transcribe_prompt
+
     client = OpenAI(api_key=cfg.openai_api_key)
     with open(audio_path, "rb") as fh:
         result = client.audio.transcriptions.create(
             model=cfg.openai_transcribe_model,
             file=fh,
+            **extra,
         )
     return (result.text or "").strip()
 
@@ -51,5 +60,9 @@ def _transcribe_local(cfg: Config, audio_path: Path) -> str:
         ) from exc
 
     model = WhisperModel(cfg.local_whisper_model, device="cpu", compute_type="int8")
-    segments, _info = model.transcribe(str(audio_path))
+    segments, _info = model.transcribe(
+        str(audio_path),
+        language=cfg.transcribe_language or None,
+        initial_prompt=cfg.transcribe_prompt or None,
+    )
     return " ".join(seg.text.strip() for seg in segments).strip()

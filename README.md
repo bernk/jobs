@@ -123,6 +123,7 @@ Almost everything is a setting (env var in `.env`, or a value in the workflow's
 | Record longer/shorter | `RECORD_SECONDS` (currently 55; hard call cap is this + 3, kept < 60s so a call is never billed over 1 minute) |
 | Press menu keys after connecting | `SEND_DIGITS` (e.g. `1`) |
 | Transcribe for free (no OpenAI key) | `TRANSCRIBER=local` |
+| Improve transcription of your local's jargon | `TRANSCRIBE_PROMPT` (Whisper vocabulary hint) / `TRANSCRIBE_LANGUAGE` |
 | Use a different classifier model | `DETECTOR_MODEL` (any OpenAI chat model) |
 | Email **only** when there's work | `NOTIFY_ALWAYS=false` (see below) |
 | Stop notifying on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |

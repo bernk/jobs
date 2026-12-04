@@ -78,6 +78,8 @@ jobs:
           SEND_DIGITS: ""               # digits to dial after connecting, if any
           TRANSCRIBER: "openai"
           OPENAI_TRANSCRIBE_MODEL: "whisper-1"
+          TRANSCRIBE_LANGUAGE: "en"
+          TRANSCRIBE_PROMPT: ""   # blank = built-in default; add your local's name/terms to improve accuracy
           DETECTOR_MODEL: "gpt-4o-mini"   # OpenAI model for the yes/no decision (reuses OPENAI_API_KEY)
           NOTIFIER: "email"
           NOTIFY_ON_UNCLEAR: "true"
