@@ -13,8 +13,8 @@ from union_jobs.detector import detect_work_available  # noqa: E402
 
 class KeywordDetectorTests(unittest.TestCase):
     def detect(self, text):
-        # No anthropic key -> forces the keyword path, which is deterministic.
-        return detect_work_available(text, anthropic_api_key="")
+        # No OpenAI key -> forces the keyword path, which is deterministic.
+        return detect_work_available(text, openai_api_key="")
 
     def test_clear_no_work(self):
         d = self.detect("Good morning. There is no work available today. Please check back tomorrow.")

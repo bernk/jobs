@@ -70,7 +70,7 @@ def run_once(
         # 3. Classify: is work available?
         det = detector.detect_work_available(
             transcript,
-            anthropic_api_key=cfg.anthropic_api_key,
+            openai_api_key=cfg.openai_api_key,
             model=cfg.detector_model,
         )
         _log(f"Detection [{det.method}]: {det.status} — {det.reason}")

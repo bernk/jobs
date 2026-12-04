@@ -72,16 +72,13 @@ jobs:
           NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
           # SMS target — only used if you switch NOTIFIER to "sms":
           NOTIFY_TO_NUMBER: ${{ secrets.NOTIFY_TO_NUMBER }}
-          # Optional — set this secret to let Claude do the detection; leave it
-          # unset to use the built-in keyword matching instead:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
           # ---- Non-secret settings: edit these values right here ----
           RECORD_SECONDS: "55"   # recording window; hard call cap is this + 3, kept <60s = 1 billed minute
           SEND_DIGITS: ""               # digits to dial after connecting, if any
           TRANSCRIBER: "openai"
           OPENAI_TRANSCRIBE_MODEL: "whisper-1"
-          DETECTOR_MODEL: "claude-opus-5-5"   # or claude-haiku-5-5 (cheaper)
+          DETECTOR_MODEL: "gpt-4o-mini"   # OpenAI model for the yes/no decision (reuses OPENAI_API_KEY)
           NOTIFIER: "email"
           NOTIFY_ON_UNCLEAR: "true"
           NOTIFY_ALWAYS: "true"       # email on every run (incl. no-work) so you know it ran

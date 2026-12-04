@@ -1,7 +1,6 @@
 # Core dependencies for the union job board monitor.
 twilio>=9.0.0          # place the outbound call + record the announcement
-anthropic>=1.0.0       # classify the transcript: is work available?
-openai>=1.0.0          # default transcription backend (Whisper); optional if you use TRANSCRIBER=local
+openai>=1.0.0          # Whisper transcription + the "is work available?" classifier
 python-dotenv>=1.0.0   # load configuration from a .env file
 
 # Optional: local (no-API-key) transcription. Install only if TRANSCRIBER=local.

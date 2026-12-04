@@ -2,8 +2,9 @@
 
 Two strategies, chosen automatically:
 
-* If an Anthropic API key is configured, Claude classifies the transcript.
-  This handles real-world phrasing, background noise in the transcript, etc.
+* If an OpenAI API key is configured, OpenAI classifies the transcript (the same
+  key used for Whisper transcription). This handles real-world phrasing, noisy
+  transcripts, etc.
 * Otherwise, a simple keyword matcher is used. No API key required; good
   enough as a fallback and for offline testing.
 
@@ -24,7 +25,7 @@ Status = Literal["available", "none", "unclear"]
 class Detection:
     status: Status          # "available" | "none" | "unclear"
     reason: str             # short human-readable explanation
-    method: str             # "claude" | "keyword"
+    method: str             # "openai" | "keyword"
 
     @property
     def work_available(self) -> bool:
@@ -96,7 +97,7 @@ def _keyword_detect(transcript: str) -> Detection:
     )
 
 
-# --- Claude path ------------------------------------------------------------
+# --- OpenAI path ------------------------------------------------------------
 _SYSTEM_PROMPT = (
     "You read a transcript of a labor union hall's recorded job/dispatch "
     "hotline announcement. Decide only whether the announcement indicates "
@@ -111,7 +112,7 @@ _SYSTEM_PROMPT = (
 )
 
 
-def _parse_claude_json(text: str) -> tuple[Status, str]:
+def _parse_response_json(text: str) -> tuple[Status, str]:
     # Be forgiving: pull the first {...} block out of the response.
     match = re.search(r"\{.*\}", text, re.DOTALL)
     raw = match.group(0) if match else text
@@ -123,46 +124,44 @@ def _parse_claude_json(text: str) -> tuple[Status, str]:
     return status, reason  # type: ignore[return-value]
 
 
-def _claude_detect(transcript: str, api_key: str, model: str) -> Detection:
-    import anthropic
+def _openai_detect(transcript: str, api_key: str, model: str) -> Detection:
+    from openai import OpenAI
 
-    client = anthropic.Anthropic(api_key=api_key)
-    response = client.messages.create(
+    client = OpenAI(api_key=api_key)
+    response = client.chat.completions.create(
         model=model,
-        max_tokens=256,
-        output_config={"effort": "low"},  # a yes/no call doesn't need deep thinking
-        system=_SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": f"Transcript:\n\"\"\"\n{transcript}\n\"\"\""}],
+        temperature=0,  # deterministic yes/no
+        max_tokens=200,
+        messages=[
+            {"role": "system", "content": _SYSTEM_PROMPT},
+            {"role": "user", "content": f'Transcript:\n"""\n{transcript}\n"""'},
+        ],
     )
-    if response.stop_reason == "refusal":
-        # Safety classifier declined; fall back rather than crash.
-        return _keyword_detect(transcript)
-
-    text = next((b.text for b in response.content if b.type == "text"), "")
+    text = response.choices[0].message.content or ""
     try:
-        status, reason = _parse_claude_json(text)
+        status, reason = _parse_response_json(text)
     except (json.JSONDecodeError, ValueError):
-        return Detection("unclear", f"Could not parse classifier output: {text[:120]!r}", "claude")
-    return Detection(status, reason, "claude")  # type: ignore[arg-type]
+        return Detection("unclear", f"Could not parse classifier output: {text[:120]!r}", "openai")
+    return Detection(status, reason, "openai")  # type: ignore[arg-type]
 
 
 def detect_work_available(
     transcript: str,
     *,
-    anthropic_api_key: str = "",
-    model: str = "claude-opus-5-5",
+    openai_api_key: str = "",
+    model: str = "gpt-4o-mini",
 ) -> Detection:
-    """Classify a transcript. Uses Claude if a key is given, else keywords."""
+    """Classify a transcript. Uses OpenAI if a key is given, else keywords."""
     transcript = (transcript or "").strip()
     if not transcript:
         return Detection("unclear", "Transcript was empty.", "keyword")
 
-    if anthropic_api_key:
+    if openai_api_key:
         try:
-            return _claude_detect(transcript, anthropic_api_key, model)
+            return _openai_detect(transcript, openai_api_key, model)
         except Exception as exc:  # network/auth/etc. — degrade gracefully
             fallback = _keyword_detect(transcript)
-            fallback.reason = f"Claude unavailable ({exc}); used keywords. {fallback.reason}"
+            fallback.reason = f"OpenAI unavailable ({exc}); used keywords. {fallback.reason}"
             return fallback
 
     return _keyword_detect(transcript)

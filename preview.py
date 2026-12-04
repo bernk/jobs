@@ -31,7 +31,7 @@ SAMPLE_LAST_RUN = """{
   "timestamp": "2026-12-02T18:52:00+00:00",
   "status": "available",
   "reason": "Openings listed; report to the hall.",
-  "method": "claude",
+  "method": "openai",
   "transcript": "The following calls are available today. We need three journeyman electricians at the downtown site \\u2014 report to the hall at 6 AM with your dispatch slip.",
   "notified": true,
   "error": null,

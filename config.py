@@ -59,8 +59,7 @@ class Config:
     openai_transcribe_model: str
     local_whisper_model: str
 
-    # Detection.
-    anthropic_api_key: str
+    # Detection (reuses the OpenAI key above).
     detector_model: str
 
     # Notification.
@@ -91,8 +90,7 @@ class Config:
             openai_api_key=_get("OPENAI_API_KEY"),
             openai_transcribe_model=_get("OPENAI_TRANSCRIBE_MODEL", "whisper-1"),
             local_whisper_model=_get("LOCAL_WHISPER_MODEL", "base"),
-            anthropic_api_key=_get("ANTHROPIC_API_KEY"),
-            detector_model=_get("DETECTOR_MODEL", "claude-opus-5-5"),
+            detector_model=_get("DETECTOR_MODEL", "gpt-4o-mini"),
             notifier=_get("NOTIFIER", "email").lower(),
             notify_on_unclear=_get_bool("NOTIFY_ON_UNCLEAR", True),
             notify_always=_get_bool("NOTIFY_ALWAYS", False),

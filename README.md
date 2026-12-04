@@ -20,7 +20,7 @@ branch is `main`.
                                             ▼
       1. Call the hotline & record            (Twilio)
       2. Transcribe the recording             (OpenAI Whisper, or local)
-      3. "Is work available?"  yes/no/unclear (Claude, or keyword fallback)
+      3. "Is work available?"  yes/no/unclear (OpenAI, or keyword fallback)
       4. Email the result                     (SMTP)
       5. Publish status + history page        (GitHub Pages)
 ```
@@ -35,17 +35,15 @@ but this is what the live setup uses:
 | Service | Role | What it needs |
 | --- | --- | --- |
 | **Twilio** | Places the outbound call, records the announcement, and provides the account balance shown on the page. | Account SID + Auth Token, and a "from" number — a Twilio number **or** your own number added as a free **Verified Caller ID** (no purchase needed). |
-| **OpenAI** | Whisper speech-to-text (transcription). | API key. *(Alternative: local Whisper — free, no account — via `TRANSCRIBER=local` + `pip install faster-whisper`.)* |
-| **Anthropic (Claude)** | Classifies the transcript as work / no-work / unclear. | API key. **Optional** — without it, a built-in keyword matcher is used. |
+| **OpenAI** | Whisper speech-to-text (transcription) **and** the "is work available?" classification. | One API key, used for both. *(Transcription alternative: local Whisper — free, no account — via `TRANSCRIBER=local` + `pip install faster-whisper`. If no OpenAI key is set, classification falls back to a built-in keyword matcher.)* |
 | **Email / SMTP** | Sends the notification. | SMTP host + login (e.g. Gmail with an [App Password](https://support.google.com/accounts/answer/185833)) and from/to addresses. |
 | **GitHub** | Hosts the code, runs the pipeline (**Actions**), serves the status page (**Pages**), and stores the history log. | A repo, Pages enabled, and a **fine-grained PAT** (Contents: read & write) for the external trigger. |
 | **cron-job.org** | The **scheduler** — fires the GitHub workflow on a cron. (GitHub's own scheduler doesn't work here — see [below](#why-an-external-scheduler).) | Free account + the GitHub PAT above. |
 
 **Runtime:** Python 3.9+ (3.12 on the GitHub runners).
 
-**Python packages** (`requirements.txt`): `twilio`, `anthropic`, `openai`,
-`python-dotenv`, `schedule`. Optional: `faster-whisper` (only for
-`TRANSCRIBER=local`).
+**Python packages** (`requirements.txt`): `twilio`, `openai`, `python-dotenv`.
+Optional: `faster-whisper` (only for `TRANSCRIBER=local`).
 
 Configuration is read from environment variables — a local `.env` file (see
 [`.env.example`](.env.example)) when running by hand, or GitHub **Actions
@@ -69,7 +67,6 @@ manual "Run workflow" button).
 | `OPENAI_API_KEY` | for Whisper transcription |
 | `SMTP_HOST` / `SMTP_USERNAME` / `SMTP_PASSWORD` | your mail server + login |
 | `NOTIFY_EMAIL_FROM` / `NOTIFY_EMAIL_TO` | from / to addresses |
-| `ANTHROPIC_API_KEY` | *(optional)* enables Claude detection |
 
 Non-secret settings (record length, models, notifier) are plain values near the
 top of the workflow file.
@@ -126,7 +123,7 @@ Almost everything is a setting (env var in `.env`, or a value in the workflow's
 | Record longer/shorter | `RECORD_SECONDS` (currently 55; hard call cap is this + 3, kept < 60s so a call is never billed over 1 minute) |
 | Press menu keys after connecting | `SEND_DIGITS` (e.g. `1`) |
 | Transcribe for free (no OpenAI key) | `TRANSCRIBER=local` |
-| Use a cheaper classifier | `DETECTOR_MODEL=claude-haiku-5-5` |
+| Use a different classifier model | `DETECTOR_MODEL` (any OpenAI chat model) |
 | Email **only** when there's work | `NOTIFY_ALWAYS=false` (see below) |
 | Stop notifying on ambiguous results | `NOTIFY_ON_UNCLEAR=false` |
 | Change **when** it runs | the cron times in **cron-job.org** (not the repo) |
@@ -153,10 +150,10 @@ unless you also set `NOTIFY_ON_UNCLEAR=false`).
 - **Twilio:** the hotline's machine hangs up a few seconds after its beep, and
   we cap the call under 60s, so each call is **1 billed minute** (~1.4¢). The
   recording's trailing silence is trimmed. ≈ **$1–1.50/month** for 3 calls/day.
-- **OpenAI Whisper:** ~$0.006 per short call (trimmed) → well under $1/month.
-  Free with `TRANSCRIBER=local`.
-- **Claude:** a tiny fraction of a cent per run; free if `ANTHROPIC_API_KEY` is
-  unset (keyword matching).
+- **OpenAI:** ~$0.006 per short call for Whisper transcription, plus a tiny
+  fraction of a cent for the `gpt-4o-mini` yes/no classification → well under
+  $1/month total. Transcription is free with `TRANSCRIBER=local`; classification
+  is free if no OpenAI key is set (keyword matching).
 - **Email:** free.
 
 ## Why an external scheduler?
@@ -202,7 +199,7 @@ pip install -r requirements.txt
 cp .env.example .env         # fill in your values
 python run.py --check        # report any config problems
 
-# Exercise detection with no real call (uses keywords if no Anthropic key):
+# Exercise detection with no real call (uses keywords if no OpenAI key):
 python run.py --transcript "Work is available, report to the hall." --dry-run
 
 # Send a test notification only (no call/transcription):
@@ -249,7 +246,7 @@ requirements.txt  Python dependencies.
 union_jobs/
   caller.py       Place the call + download the recording (Twilio).
   transcriber.py  Audio → text (OpenAI Whisper, or local faster-whisper).
-  detector.py     Transcript → available / none / unclear (Claude or keywords).
+  detector.py     Transcript → available / none / unclear (OpenAI or keywords).
   notifier.py     Send the alert (email/SMTP; also SMS or console).
   balance.py      Fetch the Twilio account balance for the page.
   site.py         Render the status + history page.
